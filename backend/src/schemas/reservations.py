@@ -11,10 +11,10 @@ class UtcDatetimeModel(BaseModel):
     """
 
     @field_serializer("*", when_used="json")
-    def serialize_utc(self, value):
-        if isinstance(value, datetime) and value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
-        return value
+    def serialize_utc(self, field_value):
+        if isinstance(field_value, datetime) and field_value.tzinfo is None:
+            return field_value.replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
+        return field_value
 
 
 class CreateReservationRequest(BaseModel):

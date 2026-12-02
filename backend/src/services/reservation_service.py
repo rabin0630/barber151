@@ -45,6 +45,9 @@ DEMO_HOURS: list[int] = [10, 15]
 ## ダミーの予約を入れる日数(明日から)
 DEMO_DAYS = 14
 
+## 定休日の曜日(datetime.weekday()の値。月曜が0、火曜が1)
+CLOSED_WEEKDAYS = (0, 1)
+
 ## デモ中に作られた予約を消すまでの時間。見に来た人が試した予約がたまらないようにする
 DEMO_RESERVATION_LIFETIME = timedelta(minutes=5)
 
@@ -56,20 +59,20 @@ demo_seeded_at: datetime | None = None
 INSTAGRAM_ID_PATTERN = re.compile(r"[A-Za-z0-9._]{1,30}")
 
 
-def to_utc_naive(value: datetime) -> datetime:
+def to_utc_naive(aware_or_naive_datetime: datetime) -> datetime:
     """日時をUTCのタイムゾーンなしにする。DBにはこの形で保存する
 
     タイムゾーンなしの日時は、すでにUTCとみなす。
 
     Args:
-        value (datetime): 変換する日時
+        aware_or_naive_datetime (datetime): 変換する日時
 
     Returns:
         datetime: UTCのタイムゾーンなしの日時
     """
-    if value.tzinfo is None:
-        return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+    if aware_or_naive_datetime.tzinfo is None:
+        return aware_or_naive_datetime
+    return aware_or_naive_datetime.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def now_utc() -> datetime:
@@ -368,15 +371,15 @@ def seed_demo_reservations(db: Session) -> None:
     menus = menus_crud.get_active_menus(db)
 
     today = datetime.now(JST).date()
-    count = 0
-    for offset in range(1, DEMO_DAYS + 1):
-        day = today + timedelta(days=offset)
-        if day.weekday() in (0, 1):  # 月・火は定休日
+    reservation_index = 0
+    for days_from_today in range(1, DEMO_DAYS + 1):
+        day = today + timedelta(days=days_from_today)
+        if day.weekday() in CLOSED_WEEKDAYS:
             continue
         for hour in DEMO_HOURS:
-            menu = menus[count % len(menus)]
+            menu = menus[reservation_index % len(menus)]
             start = to_utc_naive(datetime(day.year, day.month, day.day, hour, tzinfo=JST))
-            customer_name, instagram_id = DEMO_CUSTOMERS[count % len(DEMO_CUSTOMERS)]
+            customer_name, instagram_id = DEMO_CUSTOMERS[reservation_index % len(DEMO_CUSTOMERS)]
             reservations_crud.create_reservation(
                 db,
                 customer_name,
@@ -385,8 +388,8 @@ def seed_demo_reservations(db: Session) -> None:
                 menu.id,
                 start,
                 start + timedelta(hours=menu.duration),
-                now_utc() - timedelta(hours=count),
+                now_utc() - timedelta(hours=reservation_index),
             )
-            count += 1
+            reservation_index += 1
     db.commit()
     demo_seeded_at = now_utc()
