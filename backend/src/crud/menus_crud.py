@@ -41,7 +41,7 @@ def count_menus(db: Session) -> int:
     return db.query(Menu).count()
 
 
-def create_menu(db: Session, category: str, name: str, price: int, duration: int) -> Menu:
+def create_menu(db: Session, category: str, name: str, price: int, duration_hours: int) -> Menu:
     """メニューを追加する。db.addだけ行い、コミットしない
 
     Args:
@@ -49,11 +49,11 @@ def create_menu(db: Session, category: str, name: str, price: int, duration: int
         category (str): 大きい項目
         name (str): メニュー名
         price (int): 料金(円)
-        duration (int): 所要時間(時間)
+        duration_hours (int): 所要時間(時間)
 
     Returns:
         Menu: 追加したメニュー
     """
-    menu = Menu(category=category, name=name, price=price, duration=duration, is_active=True)
+    menu = Menu(category=category, name=name, price=price, duration=duration_hours, is_active=True)
     db.add(menu)
     return menu

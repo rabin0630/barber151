@@ -19,16 +19,18 @@ def delete_all_reservations(db: Session) -> None:
     db.query(Reservation).delete()
 
 
-def delete_reservations_created_between(db: Session, after: datetime, until: datetime) -> None:
-    """作成日時が(after, until]の予約を消す。コミットしない
+def delete_reservations_created_between(
+    db: Session, created_after_utc: datetime, created_until_utc: datetime
+) -> None:
+    """作成日時が(created_after_utc, created_until_utc]の予約を消す。コミットしない
 
     Args:
         db (Session): DBのセッション
-        after (datetime): この日時より後に作られた予約を消す(UTC、タイムゾーンなし)
-        until (datetime): この日時までに作られた予約を消す(UTC、タイムゾーンなし)
+        created_after_utc (datetime): この日時より後に作られた予約を消す(UTC、タイムゾーンなし)
+        created_until_utc (datetime): この日時までに作られた予約を消す(UTC、タイムゾーンなし)
     """
     db.query(Reservation).filter(
-        Reservation.created_at > after, Reservation.created_at <= until
+        Reservation.created_at > created_after_utc, Reservation.created_at <= created_until_utc
     ).delete()
 
 
@@ -82,14 +84,17 @@ def get_latest_reservations(db: Session, limit: int) -> list[Reservation]:
 
 
 def count_overlapping_reservations(
-    db: Session, start: datetime, end: datetime, exclude_id: int | None = None
+    db: Session,
+    start_datetime_utc: datetime,
+    end_datetime_utc: datetime,
+    exclude_id: int | None = None,
 ) -> int:
-    """[start, end)と時間が重なる確定済みの予約を数える
+    """[start_datetime_utc, end_datetime_utc)と時間が重なる確定済みの予約を数える
 
     Args:
         db (Session): DBのセッション
-        start (datetime): 開始日時(UTC、タイムゾーンなし)
-        end (datetime): 終了日時(UTC、タイムゾーンなし)
+        start_datetime_utc (datetime): 開始日時(UTC、タイムゾーンなし)
+        end_datetime_utc (datetime): 終了日時(UTC、タイムゾーンなし)
         exclude_id (int | None): 数えない予約のID。予約を変更する時に、その予約自身を除くのに使う
 
     Returns:
@@ -97,8 +102,8 @@ def count_overlapping_reservations(
     """
     query = db.query(func.count(Reservation.id)).filter(
         Reservation.status == CONFIRMED,
-        Reservation.start_datetime < end,
-        Reservation.end_datetime > start,
+        Reservation.start_datetime < end_datetime_utc,
+        Reservation.end_datetime > start_datetime_utc,
     )
     if exclude_id is not None:
         query = query.filter(Reservation.id != exclude_id)
@@ -111,8 +116,8 @@ def create_reservation(
     instagram_id: str | None,
     phone_number: str | None,
     menu_id: int,
-    start: datetime,
-    end: datetime,
+    start_datetime_utc: datetime,
+    end_datetime_utc: datetime,
     created_at: datetime,
 ) -> Reservation:
     """予約を追加する。db.addだけ行い、コミットしない
@@ -123,8 +128,8 @@ def create_reservation(
         instagram_id (str | None): InstagramのID
         phone_number (str | None): 電話番号
         menu_id (int): メニューID
-        start (datetime): 開始日時(UTC、タイムゾーンなし)
-        end (datetime): 終了日時(UTC、タイムゾーンなし)
+        start_datetime_utc (datetime): 開始日時(UTC、タイムゾーンなし)
+        end_datetime_utc (datetime): 終了日時(UTC、タイムゾーンなし)
         created_at (datetime): 作成日時(UTC、タイムゾーンなし)
 
     Returns:
@@ -135,8 +140,8 @@ def create_reservation(
         instagram_id=instagram_id,
         phone_number=phone_number,
         menu_id=menu_id,
-        start_datetime=start,
-        end_datetime=end,
+        start_datetime=start_datetime_utc,
+        end_datetime=end_datetime_utc,
         status=CONFIRMED,
         created_at=created_at,
     )
