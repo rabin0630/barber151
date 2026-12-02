@@ -36,13 +36,13 @@ def test_create_menu_strips_name(admin_client: TestClient):
     assert response.json()["name"] == "ツイスト"
 
 
-def test_create_menu_invalid(admin_client: TestClient, db: Session):
+def test_create_menu_invalid(admin_client: TestClient, db_session: Session):
     # 大きい項目が固定のもの以外、名前が空、料金がマイナス、所要時間が0は登録できない
     for invalid in [{"category": "shave"}, {"name": "   "}, {"price": -1}, {"duration": 0}]:
         response = admin_client.post("/menus", json={**NEW_MENU, **invalid})
 
         assert response.status_code == 422
-    assert db.query(Menu).count() == len(DEFAULT_MENUS)
+    assert db_session.query(Menu).count() == len(DEFAULT_MENUS)
 
 
 def test_update_menu(admin_client: TestClient):
@@ -62,14 +62,14 @@ def test_update_missing_menu(admin_client: TestClient):
     assert response.json() == {"detail": "メニューが見つかりません。"}
 
 
-def test_delete_menu(admin_client: TestClient, db: Session):
+def test_delete_menu(admin_client: TestClient, db_session: Session):
     # 削除すると一覧に出なくなるが、DBには残る
     response = admin_client.delete("/menus/1")
 
     assert response.status_code == 204
-    ids = [m["id"] for m in admin_client.get("/menus").json()["menus"]]
+    ids = [menu["id"] for menu in admin_client.get("/menus").json()["menus"]]
     assert 1 not in ids
-    assert db.get(Menu, 1).is_active is False
+    assert db_session.get(Menu, 1).is_active is False
 
 
 def test_delete_menu_twice(admin_client: TestClient):
@@ -80,17 +80,17 @@ def test_delete_menu_twice(admin_client: TestClient):
     assert admin_client.put("/menus/1", json=NEW_MENU).status_code == 404
 
 
-def test_seed_menus_keeps_edits(admin_client: TestClient, db: Session):
+def test_seed_menus_keeps_edits(admin_client: TestClient, db_session: Session):
     # 起動時のseed_menusは、すでにメニューがあれば上書きしない
     admin_client.put("/menus/1", json={"category": "cut", "name": "フルコース", "price": 6500, "duration": 1})
 
-    menu_service.seed_menus(db)
+    menu_service.seed_menus(db_session)
 
-    assert db.query(Menu).count() == len(DEFAULT_MENUS)
-    assert db.get(Menu, 1).price == 6500
+    assert db_session.query(Menu).count() == len(DEFAULT_MENUS)
+    assert db_session.get(Menu, 1).price == 6500
 
 
-def test_menu_write_requires_token(client: TestClient, db: Session):
+def test_menu_write_requires_token(client: TestClient, db_session: Session):
     # トークンがない、または違うと、追加・書き換え・削除はできない
     wrong = {"Authorization": "Bearer wrong-token"}
     for headers in [{}, wrong]:
@@ -98,5 +98,5 @@ def test_menu_write_requires_token(client: TestClient, db: Session):
         assert client.put("/menus/1", json=NEW_MENU, headers=headers).status_code == 401
         assert client.delete("/menus/1", headers=headers).status_code == 401
 
-    assert db.query(Menu).count() == len(DEFAULT_MENUS)
-    assert db.get(Menu, 1).is_active is True
+    assert db_session.query(Menu).count() == len(DEFAULT_MENUS)
+    assert db_session.get(Menu, 1).is_active is True
