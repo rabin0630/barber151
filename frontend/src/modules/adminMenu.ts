@@ -2,20 +2,20 @@ import { createMenu, deleteMenu, fetchMenus, updateMenu } from '../services/apiC
 import type { MenuCategory, MenuInfo, MenuRequest, MenuType } from '../types/index.ts';
 import { MENU_CATEGORIES } from './menuCategories.ts';
 
-const managerEl = document.getElementById('menu-manager') as HTMLDivElement;
-const statusEl = document.getElementById('menu-status-message') as HTMLDivElement;
+const menuManagerContainer = document.getElementById('menu-manager') as HTMLDivElement;
+const menuStatusMessage = document.getElementById('menu-status-message') as HTMLDivElement;
 const reservationMenuSelect = document.getElementById('admin-menu-select') as HTMLSelectElement;
 const contactMenuSelect = document.getElementById('contact-menu-select') as HTMLSelectElement;
 
 /** 所要時間の選択肢の上限（営業時間 8:00〜20:00 に収まる時間） */
-const MAX_DURATION: number = 12;
+const MAX_DURATION_HOURS: number = 12;
 
 // メニュー管理欄の上に、結果のメッセージを表示する
 function showStatus(message: string, isError: boolean): void {
-  statusEl.textContent = message;
-  statusEl.style.display = 'block';
-  statusEl.style.backgroundColor = isError ? '#fee2e2' : '#dcfce7';
-  statusEl.style.color = isError ? '#991b1b' : '#166534';
+  menuStatusMessage.textContent = message;
+  menuStatusMessage.style.display = 'block';
+  menuStatusMessage.style.backgroundColor = isError ? '#fee2e2' : '#dcfce7';
+  menuStatusMessage.style.color = isError ? '#991b1b' : '#166534';
 }
 
 // メニュー1件分の編集行を作る。menuを渡さなければ追加用の空の行になる
@@ -44,7 +44,7 @@ function renderMenuRow(category: MenuType, menu?: MenuInfo): HTMLFormElement {
 
   const durationSelect: HTMLSelectElement = document.createElement('select');
   durationSelect.setAttribute('aria-label', '所要時間（時間）');
-  for (let hour: number = 1; hour <= MAX_DURATION; hour++) {
+  for (let hour: number = 1; hour <= MAX_DURATION_HOURS; hour++) {
     durationSelect.appendChild(new Option(`${hour}時間`, String(hour)));
   }
   durationSelect.value = String(menu?.duration ?? 1);
@@ -56,46 +56,46 @@ function renderMenuRow(category: MenuType, menu?: MenuInfo): HTMLFormElement {
   const actions: HTMLDivElement = document.createElement('div');
   actions.className = 'menu-row-actions';
 
-  const saveBtn: HTMLButtonElement = document.createElement('button');
-  saveBtn.type = 'submit';
-  saveBtn.className = 'menu-save-btn';
-  saveBtn.textContent = menu ? '保存' : '追加';
-  actions.appendChild(saveBtn);
+  const saveButton: HTMLButtonElement = document.createElement('button');
+  saveButton.type = 'submit';
+  saveButton.className = 'menu-save-btn';
+  saveButton.textContent = menu ? '保存' : '追加';
+  actions.appendChild(saveButton);
 
-  const buttons: HTMLButtonElement[] = [saveBtn];
+  const rowButtons: HTMLButtonElement[] = [saveButton];
 
   if (menu) {
-    const deleteBtn: HTMLButtonElement = document.createElement('button');
-    deleteBtn.type = 'button';
-    deleteBtn.className = 'menu-delete-btn';
-    deleteBtn.textContent = '削除';
-    deleteBtn.addEventListener('click', async () => {
+    const deleteButton: HTMLButtonElement = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'menu-delete-btn';
+    deleteButton.textContent = '削除';
+    deleteButton.addEventListener('click', async () => {
       if (!confirm(`「${menu.name}」を削除しますか？\n予約画面に表示されなくなります（入っている予約はそのまま残ります）。`)) return;
-      buttons.forEach((b: HTMLButtonElement) => b.disabled = true);
+      rowButtons.forEach((rowButton: HTMLButtonElement) => rowButton.disabled = true);
       try {
         await deleteMenu(menu.id);
         showStatus(`「${menu.name}」を削除しました。`, false);
         await loadMenuManager();
-      } catch (e: unknown) {
-        showStatus(e instanceof Error ? e.message : 'メニューの削除に失敗しました。', true);
-        buttons.forEach((b: HTMLButtonElement) => b.disabled = false);
+      } catch (error: unknown) {
+        showStatus(error instanceof Error ? error.message : 'メニューの削除に失敗しました。', true);
+        rowButtons.forEach((rowButton: HTMLButtonElement) => rowButton.disabled = false);
       }
     });
-    actions.appendChild(deleteBtn);
-    buttons.push(deleteBtn);
+    actions.appendChild(deleteButton);
+    rowButtons.push(deleteButton);
   }
 
   form.append(nameInput, priceField, durationSelect, actions);
 
-  form.addEventListener('submit', async (e: SubmitEvent) => {
-    e.preventDefault();
+  form.addEventListener('submit', async (submitEvent: SubmitEvent) => {
+    submitEvent.preventDefault();
     const body: MenuRequest = {
       category,
       name: nameInput.value.trim(),
       price: Number(priceInput.value),
       duration: Number(durationSelect.value),
     };
-    buttons.forEach((b: HTMLButtonElement) => b.disabled = true);
+    rowButtons.forEach((rowButton: HTMLButtonElement) => rowButton.disabled = true);
     try {
       if (menu) {
         await updateMenu(menu.id, body);
@@ -107,7 +107,7 @@ function renderMenuRow(category: MenuType, menu?: MenuInfo): HTMLFormElement {
       await loadMenuManager();
     } catch (error: unknown) {
       showStatus(error instanceof Error ? error.message : 'メニューの保存に失敗しました。', true);
-      buttons.forEach((b: HTMLButtonElement) => b.disabled = false);
+      rowButtons.forEach((rowButton: HTMLButtonElement) => rowButton.disabled = false);
     }
   });
 
@@ -116,7 +116,7 @@ function renderMenuRow(category: MenuType, menu?: MenuInfo): HTMLFormElement {
 
 // 大きい項目ごとに、登録済みのメニューの編集行と追加用の行を描画する
 function renderMenuManager(menus: MenuInfo[]): void {
-  managerEl.innerHTML = '';
+  menuManagerContainer.innerHTML = '';
 
   MENU_CATEGORIES.forEach((category: MenuCategory) => {
     const section: HTMLDivElement = document.createElement('div');
@@ -137,7 +137,7 @@ function renderMenuManager(menus: MenuInfo[]): void {
       .forEach((menu: MenuInfo) => section.appendChild(renderMenuRow(category.id, menu)));
     section.appendChild(renderMenuRow(category.id));
 
-    managerEl.appendChild(section);
+    menuManagerContainer.appendChild(section);
   });
 }
 
@@ -166,8 +166,8 @@ export async function loadMenuManager(): Promise<void> {
     renderMenuManager(menus);
     renderMenuSelect(reservationMenuSelect, menus, '選択してください');
     renderMenuSelect(contactMenuSelect, menus);
-  } catch (e: unknown) {
-    console.error('メニューの取得に失敗しました', e);
+  } catch (error: unknown) {
+    console.error('メニューの取得に失敗しました', error);
     showStatus('メニューの取得に失敗しました。', true);
   }
 }
