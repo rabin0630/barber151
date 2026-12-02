@@ -19,21 +19,6 @@ def delete_all_reservations(db: Session) -> None:
     db.query(Reservation).delete()
 
 
-def delete_reservations_created_between(
-    db: Session, created_after_utc: datetime, created_until_utc: datetime
-) -> None:
-    """作成日時が(created_after_utc, created_until_utc]の予約を消す。コミットしない
-
-    Args:
-        db (Session): DBのセッション
-        created_after_utc (datetime): この日時より後に作られた予約を消す(UTC、タイムゾーンなし)
-        created_until_utc (datetime): この日時までに作られた予約を消す(UTC、タイムゾーンなし)
-    """
-    db.query(Reservation).filter(
-        Reservation.created_at > created_after_utc, Reservation.created_at <= created_until_utc
-    ).delete()
-
-
 def get_reservation_by_id(db: Session, reservation_id: int) -> Reservation | None:
     """予約IDで予約を1件探す。取り消し済みの予約も返す
 
@@ -84,10 +69,7 @@ def get_latest_reservations(db: Session, limit: int) -> list[Reservation]:
 
 
 def count_overlapping_reservations(
-    db: Session,
-    start_datetime_utc: datetime,
-    end_datetime_utc: datetime,
-    exclude_id: int | None = None,
+    db: Session, start_datetime_utc: datetime, end_datetime_utc: datetime, exclude_id: int | None = None
 ) -> int:
     """[start_datetime_utc, end_datetime_utc)と時間が重なる確定済みの予約を数える
 
