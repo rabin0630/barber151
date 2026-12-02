@@ -57,22 +57,22 @@ export type TutorialOptions = {
   jump?: TutorialJump;
 };
 
-let steps: TutorialStep[] = [];
-let options: TutorialOptions = {};
+let tutorialSteps: TutorialStep[] = [];
+let tutorialOptions: TutorialOptions = {};
 /** 「チュートリアルを終わる」を押した時の確認モーダル */
-let confirmEl: HTMLDivElement | null = null;
-let spotlightEl: HTMLDivElement | null = null;
-let tooltipEl: HTMLDivElement | null = null;
+let confirmElement: HTMLDivElement | null = null;
+let spotlightElement: HTMLDivElement | null = null;
+let tooltipElement: HTMLDivElement | null = null;
 let currentIndex: number = 0;
 /** 操作待ちのステップで登録したイベントを外す関数 */
 let removeWaitListener: (() => void) | null = null;
 /** nextWhen の条件を確かめるタイマー */
-let nextWhenTimer: number | undefined;
+let nextWhenTimerId: number | undefined;
 
 /** nextWhen のタイマーを止める */
 const stopNextWhenTimer = (): void => {
-  clearInterval(nextWhenTimer);
-  nextWhenTimer = undefined;
+  clearInterval(nextWhenTimerId);
+  nextWhenTimerId = undefined;
 };
 
 /**
@@ -80,7 +80,7 @@ const stopNextWhenTimer = (): void => {
  * 前後の空白、Instagramの先頭の@、電話番号のハイフンの有無は気にしない
  */
 const isSameInput = (value: string, expected: string): boolean => {
-  const normalize = (v: string): string => v.trim().replace(/^@/, '').replace(/[-\s]/g, '');
+  const normalize = (text: string): string => text.trim().replace(/^@/, '').replace(/[-\s]/g, '');
   return normalize(value) === normalize(expected);
 };
 
@@ -96,7 +96,7 @@ const getTarget = (step: TutorialStep): HTMLElement | null => {
 const isCenterStep = (step: TutorialStep): boolean => !step.selector && !step.find;
 
 /** 入力してもらう入力欄と値の組を返す（fillValue なら光らせた入力欄1つ、fills なら複数） */
-const getFields = (step: TutorialStep, target: HTMLElement | null): { input: HTMLInputElement; value: string }[] => {
+const getExpectedInputs = (step: TutorialStep, target: HTMLElement | null): { input: HTMLInputElement; value: string }[] => {
   if (step.fills) {
     return step.fills.flatMap(({ selector, value }) => {
       const input = document.querySelector<HTMLInputElement>(selector);
@@ -110,7 +110,7 @@ const getFields = (step: TutorialStep, target: HTMLElement | null): { input: HTM
 };
 
 /** 入力欄がすべて見本と同じ値になっているか */
-const isAllFilled = (fields: { input: HTMLInputElement; value: string }[]): boolean =>
+const areAllInputsFilled = (fields: { input: HTMLInputElement; value: string }[]): boolean =>
   fields.length > 0 && fields.every(({ input, value }) => isSameInput(input.value, value));
 
 /**
@@ -119,7 +119,7 @@ const isAllFilled = (fields: { input: HTMLInputElement; value: string }[]): bool
  */
 const isStepDone = (step: TutorialStep, target: HTMLElement): boolean => {
   if (step.waitFor === 'change') return target.querySelector('input:checked') !== null;
-  if (step.waitFor === 'input') return isAllFilled(getFields(step, target));
+  if (step.waitFor === 'input') return areAllInputsFilled(getExpectedInputs(step, target));
   return false;
 };
 
@@ -127,49 +127,49 @@ const isStepDone = (step: TutorialStep, target: HTMLElement): boolean => {
  * チュートリアル中は裏のボタンを押せないようにする
  * 吹き出しと、操作待ちのステップで光らせている要素だけは押せる
  */
-const blockClick = (e: MouseEvent): void => {
+const blockClick = (event: MouseEvent): void => {
   // プログラムからのクリック（予約を確定するボタンが送信ボタンを押す処理など）は止めない
-  if (!e.isTrusted) return;
-  const clicked = e.target as Node;
-  if (tooltipEl?.contains(clicked) || confirmEl?.contains(clicked)) return;
-  const step: TutorialStep | undefined = steps[currentIndex];
+  if (!event.isTrusted) return;
+  const clicked = event.target as Node;
+  if (tooltipElement?.contains(clicked) || confirmElement?.contains(clicked)) return;
+  const step: TutorialStep | undefined = tutorialSteps[currentIndex];
   if (step?.waitFor && getTarget(step)?.contains(clicked)) return;
-  e.preventDefault();
-  e.stopPropagation();
+  event.preventDefault();
+  event.stopPropagation();
 };
 
 /** 光らせる枠と吹き出しを、対象の要素の位置に合わせる */
-const updatePosition = (): void => {
-  if (!spotlightEl || !tooltipEl) return;
-  const step: TutorialStep = steps[currentIndex];
+const positionSpotlightAndTooltip = (): void => {
+  if (!spotlightElement || !tooltipElement) return;
+  const step: TutorialStep = tutorialSteps[currentIndex];
 
   if (isCenterStep(step)) {
     // 枠を画面の真ん中で大きさ0にして、画面全体を暗くする
     // 次のステップに進む時は、真ん中から対象の要素へ枠が広がって見える
-    spotlightEl.classList.add('is-hidden');
-    spotlightEl.style.top = `${window.innerHeight / 2}px`;
-    spotlightEl.style.left = `${window.innerWidth / 2}px`;
-    spotlightEl.style.width = '0px';
-    spotlightEl.style.height = '0px';
-    const tooltipRect: DOMRect = tooltipEl.getBoundingClientRect();
-    tooltipEl.style.top = `${(window.innerHeight - tooltipRect.height) / 2}px`;
-    tooltipEl.style.left = `${(window.innerWidth - tooltipRect.width) / 2}px`;
+    spotlightElement.classList.add('is-hidden');
+    spotlightElement.style.top = `${window.innerHeight / 2}px`;
+    spotlightElement.style.left = `${window.innerWidth / 2}px`;
+    spotlightElement.style.width = '0px';
+    spotlightElement.style.height = '0px';
+    const tooltipRect: DOMRect = tooltipElement.getBoundingClientRect();
+    tooltipElement.style.top = `${(window.innerHeight - tooltipRect.height) / 2}px`;
+    tooltipElement.style.left = `${(window.innerWidth - tooltipRect.width) / 2}px`;
     return;
   }
 
   const target: HTMLElement | null = getTarget(step);
   if (!target) return;
-  spotlightEl.classList.remove('is-hidden');
+  spotlightElement.classList.remove('is-hidden');
 
   const rect: DOMRect = target.getBoundingClientRect();
   const padding: number = 6;
-  spotlightEl.style.top = `${rect.top - padding}px`;
-  spotlightEl.style.left = `${rect.left - padding}px`;
-  spotlightEl.style.width = `${rect.width + padding * 2}px`;
-  spotlightEl.style.height = `${rect.height + padding * 2}px`;
+  spotlightElement.style.top = `${rect.top - padding}px`;
+  spotlightElement.style.left = `${rect.left - padding}px`;
+  spotlightElement.style.width = `${rect.width + padding * 2}px`;
+  spotlightElement.style.height = `${rect.height + padding * 2}px`;
 
   // 吹き出しは画面の下半分にある要素なら上に、上半分なら下に出す
-  const tooltipRect: DOMRect = tooltipEl.getBoundingClientRect();
+  const tooltipRect: DOMRect = tooltipElement.getBoundingClientRect();
   const gap: number = 16;
   const isLowerHalf: boolean = rect.top + rect.height / 2 > window.innerHeight / 2;
   const top: number = isLowerHalf
@@ -180,8 +180,8 @@ const updatePosition = (): void => {
   const margin: number = 16;
   const maxTop: number = window.innerHeight - tooltipRect.height - margin;
   const maxLeft: number = window.innerWidth - tooltipRect.width - margin;
-  tooltipEl.style.top = `${Math.max(Math.min(top, maxTop), margin)}px`;
-  tooltipEl.style.left = `${Math.max(Math.min(rect.left, maxLeft), margin)}px`;
+  tooltipElement.style.top = `${Math.max(Math.min(top, maxTop), margin)}px`;
+  tooltipElement.style.left = `${Math.max(Math.min(rect.left, maxLeft), margin)}px`;
 };
 
 /**
@@ -189,10 +189,10 @@ const updatePosition = (): void => {
  * @param direction 進む時は1、戻る時は-1。対象がないステップを飛ばす向きに使う
  */
 const showStep = (index: number, direction: 1 | -1 = 1): void => {
-  if (!tooltipEl) return;
-  if (index >= steps.length) {
+  if (!tooltipElement) return;
+  if (index >= tutorialSteps.length) {
     endTutorial();
-    options.onFinish?.();
+    tutorialOptions.onFinish?.();
     return;
   }
   if (index < 0) {
@@ -204,8 +204,8 @@ const showStep = (index: number, direction: 1 | -1 = 1): void => {
   removeWaitListener = null;
   stopNextWhenTimer();
   currentIndex = index;
-  const step: TutorialStep = steps[index];
-  const isLast: boolean = index === steps.length - 1;
+  const step: TutorialStep = tutorialSteps[index];
+  const isLast: boolean = index === tutorialSteps.length - 1;
   const goNext = (): void => showStep(index + 1, 1);
   const goBack = (): void => showStep(index - 1, -1);
 
@@ -230,7 +230,7 @@ const showStep = (index: number, direction: 1 | -1 = 1): void => {
       return;
     }
     stopNextWhenTimer();
-    nextWhenTimer = window.setInterval(() => {
+    nextWhenTimerId = window.setInterval(() => {
       if (nextWhen()) goNext();
     }, 100);
   };
@@ -241,15 +241,15 @@ const showStep = (index: number, direction: 1 | -1 = 1): void => {
   // 操作できずに止まらないよう、操作待ちのステップは最後でもスキップを出す
   const canSkip: boolean = !isLast || !!step.waitFor;
   // 途中のステップへ飛ぶボタンがある時は、スキップの代わりにそれを出す
-  const jump: TutorialJump | null = options.jump?.isShown(index) ? options.jump : null;
+  const jump: TutorialJump | null = tutorialOptions.jump?.isShown(index) ? tutorialOptions.jump : null;
   const canBack: boolean = index > 0 && !step.noBack;
   // 上の段は左にチュートリアルを終わる、右にステップ数。真ん中は案内役のアイコンがセリフを話しているように見せる
   // 下の段は左にスキップ（使い方を飛ばす）、右に戻ると次へ
   // 「次へ」はどのステップでも同じ場所に出し、押し続けるだけで最後まで進めるようにする
-  tooltipEl.innerHTML = `
+  tooltipElement.innerHTML = `
     <div class="tutorial-header">
       <button type="button" class="tutorial-quit-btn">チュートリアルを終わる</button>
-      <p class="tutorial-count">${index + 1} / ${steps.length}</p>
+      <p class="tutorial-count">${index + 1} / ${tutorialSteps.length}</p>
     </div>
     <div class="tutorial-talk">
       <img src="/images/tutorial-guide.png" alt="案内役" class="tutorial-guide" width="56" height="56">
@@ -268,21 +268,21 @@ const showStep = (index: number, direction: 1 | -1 = 1): void => {
       </div>
     </div>
   `;
-  (tooltipEl.querySelector('.tutorial-quit-btn') as HTMLButtonElement).addEventListener('click', showQuitConfirm);
-  (tooltipEl.querySelector('.tutorial-skip-btn') as HTMLButtonElement).addEventListener('click', () => {
+  (tooltipElement.querySelector('.tutorial-quit-btn') as HTMLButtonElement).addEventListener('click', showQuitConfirm);
+  (tooltipElement.querySelector('.tutorial-skip-btn') as HTMLButtonElement).addEventListener('click', () => {
     if (jump) {
       jump.onClick((jumpIndex: number) => showStep(jumpIndex, 1));
     } else {
       endTutorial();
     }
   });
-  tooltipEl.querySelector('.tutorial-back-btn')?.addEventListener('click', goBack);
-  const fields = getFields(step, target);
+  tooltipElement.querySelector('.tutorial-back-btn')?.addEventListener('click', goBack);
+  const fields = getExpectedInputs(step, target);
 
   /** 操作待ちのステップで「次へ」を押した時に、その操作を代わりにする */
   const doActionForUser = (): void => {
     // 予約の送信など、サーバーの返事を待っている間は、二重に送らないよう何もしない
-    if (nextWhenTimer !== undefined || !target) return;
+    if (nextWhenTimerId !== undefined || !target) return;
     if (step.waitFor === 'input') {
       // 手で打った時と同じようにinputイベントを起こして、ボタンの有効化なども動かす
       for (const { input, value } of fields) {
@@ -296,12 +296,12 @@ const showStep = (index: number, direction: 1 | -1 = 1): void => {
       target.click();
     }
   };
-  (tooltipEl.querySelector('.tutorial-next-btn') as HTMLButtonElement).addEventListener('click', needsAction ? doActionForUser : goNext);
+  (tooltipElement.querySelector('.tutorial-next-btn') as HTMLButtonElement).addEventListener('click', needsAction ? doActionForUser : goNext);
 
   if (step.waitFor === 'input' && target && fields.length > 0) {
     // 全部の入力欄に見本と同じ値が入ったら次へ進む（inputイベントは光らせた範囲まで伝わってくる）
     const onInput = (): void => {
-      if (isAllFilled(fields)) onDone();
+      if (areAllInputsFilled(fields)) onDone();
     };
     target.addEventListener('input', onInput);
     removeWaitListener = () => target.removeEventListener('input', onInput);
@@ -312,15 +312,15 @@ const showStep = (index: number, direction: 1 | -1 = 1): void => {
   }
   // 対象が画面外にある時はスクロールしてから位置を合わせる
   target?.scrollIntoView({ block: 'center' });
-  requestAnimationFrame(updatePosition);
+  requestAnimationFrame(positionSpotlightAndTooltip);
 };
 
 /** 「チュートリアルを本当に終了しますか？」のモーダルを出す。はいでトップページに戻り、いいえで閉じる */
 function showQuitConfirm(): void {
-  if (confirmEl) return;
-  confirmEl = document.createElement('div');
-  confirmEl.className = 'tutorial-confirm';
-  confirmEl.innerHTML = `
+  if (confirmElement) return;
+  confirmElement = document.createElement('div');
+  confirmElement.className = 'tutorial-confirm';
+  confirmElement.innerHTML = `
     <div class="tutorial-confirm-content" role="alertdialog" aria-modal="true" aria-labelledby="tutorial-confirm-title">
       <p id="tutorial-confirm-title" class="tutorial-confirm-title">チュートリアルを本当に終了しますか？</p>
       <div class="tutorial-confirm-actions">
@@ -329,17 +329,17 @@ function showQuitConfirm(): void {
       </div>
     </div>
   `;
-  (confirmEl.querySelector('.tutorial-confirm-yes-btn') as HTMLButtonElement).addEventListener('click', () => {
+  (confirmElement.querySelector('.tutorial-confirm-yes-btn') as HTMLButtonElement).addEventListener('click', () => {
     endTutorial();
     window.location.href = 'index.html';
   });
-  (confirmEl.querySelector('.tutorial-confirm-no-btn') as HTMLButtonElement).addEventListener('click', hideQuitConfirm);
-  document.body.append(confirmEl);
+  (confirmElement.querySelector('.tutorial-confirm-no-btn') as HTMLButtonElement).addEventListener('click', hideQuitConfirm);
+  document.body.append(confirmElement);
 }
 
 function hideQuitConfirm(): void {
-  confirmEl?.remove();
-  confirmEl = null;
+  confirmElement?.remove();
+  confirmElement = null;
 }
 
 /** チュートリアルを閉じる */
@@ -348,41 +348,41 @@ function endTutorial(): void {
   removeWaitListener?.();
   removeWaitListener = null;
   stopNextWhenTimer();
-  spotlightEl?.remove();
-  tooltipEl?.remove();
-  spotlightEl = null;
-  tooltipEl = null;
-  window.removeEventListener('resize', updatePosition);
-  window.removeEventListener('scroll', updatePosition, true);
+  spotlightElement?.remove();
+  tooltipElement?.remove();
+  spotlightElement = null;
+  tooltipElement = null;
+  window.removeEventListener('resize', positionSpotlightAndTooltip);
+  window.removeEventListener('scroll', positionSpotlightAndTooltip, true);
   document.removeEventListener('click', blockClick, true);
-  options.onEnd?.();
+  tutorialOptions.onEnd?.();
 }
 
 /**
  * チュートリアルを表示する
- * @param tutorialSteps 表示するステップ
+ * @param stepsToShow 表示するステップ
  */
-export function startTutorial(tutorialSteps: TutorialStep[], tutorialOptions: TutorialOptions = {}): void {
-  if (tooltipEl) return; // 表示中なら何もしない
-  steps = tutorialSteps;
-  options = tutorialOptions;
+export function startTutorial(stepsToShow: TutorialStep[], optionsToUse: TutorialOptions = {}): void {
+  if (tooltipElement) return; // 表示中なら何もしない
+  tutorialSteps = stepsToShow;
+  tutorialOptions = optionsToUse;
 
   // 周りを暗くして、対象の要素だけを明るく見せる枠
-  spotlightEl = document.createElement('div');
-  spotlightEl.className = 'tutorial-spotlight';
+  spotlightElement = document.createElement('div');
+  spotlightElement.className = 'tutorial-spotlight';
 
-  tooltipEl = document.createElement('div');
-  tooltipEl.className = 'tutorial-tooltip';
+  tooltipElement = document.createElement('div');
+  tooltipElement.className = 'tutorial-tooltip';
 
-  document.body.append(spotlightEl, tooltipEl);
+  document.body.append(spotlightElement, tooltipElement);
 
 
-  window.addEventListener('resize', updatePosition);
+  window.addEventListener('resize', positionSpotlightAndTooltip);
   // 予約表はPCだと表の中だけスクロールするので、キャプチャで中のスクロールも拾う
-  window.addEventListener('scroll', updatePosition, true);
+  window.addEventListener('scroll', positionSpotlightAndTooltip, true);
   // ほかのクリック処理より先に止めるため、キャプチャで受け取る
   document.addEventListener('click', blockClick, true);
-  showStep(options.startIndex ?? 0);
+  showStep(tutorialOptions.startIndex ?? 0);
 }
 
 /**

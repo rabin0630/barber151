@@ -20,7 +20,7 @@ def get_menus(db: Session = Depends(get_db)) -> MenusResponse:
         MenusResponse: 削除されていないメニュー
     """
     menus = menu_service.list_menus(db)
-    return MenusResponse(menus=[MenuItem.model_validate(m) for m in menus])
+    return MenusResponse(menus=[MenuItem.model_validate(menu) for menu in menus])
 
 
 @router.post("/menus", response_model=MenuItem, dependencies=[Depends(require_admin)])

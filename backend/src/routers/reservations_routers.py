@@ -36,8 +36,8 @@ def get_reservation_slots(
     reservations = service.list_confirmed()
     return ReservationSlotsResponse(
         reservations=[
-            ReservationSlot(start_datetime=r.start_datetime, end_datetime=r.end_datetime)
-            for r in reservations
+            ReservationSlot(start_datetime=reservation.start_datetime, end_datetime=reservation.end_datetime)
+            for reservation in reservations
         ]
     )
 
@@ -53,7 +53,7 @@ def get_reservations(service: ReservationService = Depends(get_reservation_servi
         ReservationsResponse: 確定済みの予約
     """
     reservations = service.list_confirmed()
-    return ReservationsResponse(reservations=[to_reservation_item(r) for r in reservations])
+    return ReservationsResponse(reservations=[to_reservation_item(reservation) for reservation in reservations])
 
 
 def to_reservation_item(reservation: Reservation) -> ReservationItem:
@@ -199,12 +199,12 @@ def get_history(service: ReservationService = Depends(get_reservation_service)) 
     return HistoryResponse(
         history=[
             HistoryItem(
-                created_at=r.created_at,
-                customer_name=r.customer_name,
-                start_datetime=r.start_datetime,
-                menu_name=r.menu.name,
+                created_at=reservation.created_at,
+                customer_name=reservation.customer_name,
+                start_datetime=reservation.start_datetime,
+                menu_name=reservation.menu.name,
             )
-            for r in reservations
+            for reservation in reservations
         ]
     )
 

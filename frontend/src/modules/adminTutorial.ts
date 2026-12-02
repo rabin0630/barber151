@@ -4,9 +4,9 @@ import { ADMIN_TUTORIAL_PARAM_REFLECTION } from './adminTutorialParams.ts';
 import { REFLECTIONS, type Reflection } from './reflections.ts';
 
 /** パスワード。ポートフォリオ用なので公開している */
-const DEMO_PASSWORD = 'test';
+const DEMO_ADMIN_TOKEN = 'test';
 
-const isVisible = (id: string): boolean =>
+const isElementVisibleById = (id: string): boolean =>
   (document.getElementById(id) as HTMLElement).style.display !== 'none';
 
 /** パスワードの入力モーダルを閉じて、管理者画面の中身を表示する */
@@ -20,15 +20,15 @@ export const showAdminMain = (): void => {
 const PRACTICE_RESERVATION = '#schedule-body td[data-practice]';
 
 /** 連絡先モーダルが開いていたら閉じる */
-const closeContactModal = (): void => {
-  if (isVisible('admin-contact-modal')) {
+const closeContactModalForTutorial = (): void => {
+  if (isElementVisibleById('admin-contact-modal')) {
     (document.getElementById('contact-close-btn') as HTMLButtonElement).click();
   }
 };
 
 /** 連絡先モーダルが閉じていたら、練習用の予約を押して開く */
-const openContactModal = (): void => {
-  if (!isVisible('admin-contact-modal')) {
+const openContactModalForTutorial = (): void => {
+  if (!isElementVisibleById('admin-contact-modal')) {
     document.querySelector<HTMLElement>(PRACTICE_RESERVATION)?.click();
   }
 };
@@ -42,9 +42,9 @@ const USAGE_STEPS: TutorialStep[] = [
   {
     selector: '#admin-login-token',
     title: '管理者画面へようこそ！',
-    text: `ここからはお店側の画面です。ポートフォリオ用に、パスワードは「${DEMO_PASSWORD}」にしてあります。入力してみてください！`,
+    text: `ここからはお店側の画面です。ポートフォリオ用に、パスワードは「${DEMO_ADMIN_TOKEN}」にしてあります。入力してみてください！`,
     waitFor: 'input',
-    fillValue: DEMO_PASSWORD,
+    fillValue: DEMO_ADMIN_TOKEN,
   },
   {
     selector: '#admin-login-submit-btn',
@@ -52,7 +52,7 @@ const USAGE_STEPS: TutorialStep[] = [
     text: '「入る」を押してください。',
     waitFor: 'click',
     // 管理者画面が表示されてから次へ進む
-    nextWhen: () => isVisible('admin-main'),
+    nextWhen: () => isElementVisibleById('admin-main'),
   },
   // 予約一覧の表の使い方
   {
@@ -81,7 +81,7 @@ const USAGE_STEPS: TutorialStep[] = [
     selector: PRACTICE_RESERVATION,
     title: '先ほどの予約を見てみましょう',
     text: '先ほど予約した「test」さんがここにいます！タップしてみてください。',
-    restore: closeContactModal,
+    restore: closeContactModalForTutorial,
     waitFor: 'click',
   },
   // 予約詳細のモーダルの使い方
@@ -89,49 +89,49 @@ const USAGE_STEPS: TutorialStep[] = [
     selector: '#admin-contact-modal .modal-content',
     title: '予約の詳細',
     text: '予約の詳細です。お客様の情報の確認・書き換えや、連絡、予約の取り消しをここで行います。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     find: findContactRow('contact-name'),
     title: 'お名前',
     text: 'お名前を押すと、書き換えられます。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     find: findContactRow('contact-datetime'),
     title: '予約日時',
     text: '予約の日にちと、始まり〜終わりの時間です。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     find: findContactRow('contact-menu-select'),
     title: 'メニューの変更',
     text: '当日にメニューが変わった時は、ここで選び直すとすぐに変更されます。時間が延びて次の予約と重なる時は、変更できないようにしています。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     find: findContactRow('contact-phone'),
     title: '電話番号',
     text: '電話番号を押すと、書き換えたり、そのまま電話をかけたりできます。未登録の時は、ここから追加できます。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     find: findContactRow('contact-instagram'),
     title: 'Instagram',
     text: 'Instagramを押すと、書き換えたり、お客様のプロフィールを開いてDMで連絡したりできます。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     selector: '#admin-contact-modal .contact-actions',
     title: '予約の取り消し',
     text: '「予約を取り消す」を押すと、確認のあとで予約を削除します。「ドタキャンされた」は、ドタキャンの回数を記録するためのボタンで、現在準備中です。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
   },
   {
     selector: '#contact-close-btn',
     title: '一覧に戻りましょう',
     text: '「閉じる」を押してください。',
-    restore: openContactModal,
+    restore: openContactModalForTutorial,
     waitFor: 'click',
   },
   {
@@ -163,20 +163,20 @@ const REFLECTION_STEPS: TutorialStep[] = [
   },
 ];
 
-const STEPS: TutorialStep[] = [...USAGE_STEPS, ...REFLECTION_STEPS];
+const ADMIN_TUTORIAL_STEPS: TutorialStep[] = [...USAGE_STEPS, ...REFLECTION_STEPS];
 
 /** 工夫したこと・これからの課題の最初のステップが何番目か */
-const REFLECTION_START: number = USAGE_STEPS.length;
+const REFLECTION_FIRST_STEP_INDEX: number = USAGE_STEPS.length;
 
 /** 使い方の途中で押すと、工夫したこと・これからの課題へ飛ぶ。そこから先は出さない */
 const JUMP_TO_REFLECTION: TutorialJump = {
   label: '使い方を飛ばす',
-  isShown: (index: number) => index < REFLECTION_START,
+  isShown: (index: number) => index < REFLECTION_FIRST_STEP_INDEX,
   onClick: (goTo: (index: number) => void) => {
     isUsageSkipped = true;
-    closeContactModal();
+    closeContactModalForTutorial();
     showAdminMain();
-    goTo(REFLECTION_START);
+    goTo(REFLECTION_FIRST_STEP_INDEX);
   },
 };
 
@@ -188,8 +188,8 @@ const JUMP_TO_REFLECTION: TutorialJump = {
 export function startAdminTutorial(): void {
   isUsageSkipped = takeTutorialParam() === ADMIN_TUTORIAL_PARAM_REFLECTION;
   if (isUsageSkipped) showAdminMain();
-  startTutorial(STEPS, {
-    startIndex: isUsageSkipped ? REFLECTION_START : 0,
+  startTutorial(ADMIN_TUTORIAL_STEPS, {
+    startIndex: isUsageSkipped ? REFLECTION_FIRST_STEP_INDEX : 0,
     jump: JUMP_TO_REFLECTION,
     // 最後まで進むか、スキップするとトップページに戻る
     onEnd: () => {

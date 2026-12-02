@@ -2,23 +2,23 @@
 import '../reflection.css';
 import { REFLECTIONS, type Reflection } from './reflections.ts';
 
-let modalEl: HTMLDivElement | null = null;
+let reflectionModalElement: HTMLDivElement | null = null;
 
 const closeModal = (): void => {
-  modalEl?.remove();
-  modalEl = null;
+  reflectionModalElement?.remove();
+  reflectionModalElement = null;
   document.removeEventListener('keydown', closeOnEscape);
 };
 
-function closeOnEscape(e: KeyboardEvent): void {
-  if (e.key === 'Escape') closeModal();
+function closeOnEscape(event: KeyboardEvent): void {
+  if (event.key === 'Escape') closeModal();
 }
 
 const openModal = (): void => {
-  if (modalEl) return;
-  modalEl = document.createElement('div');
-  modalEl.className = 'reflection-modal';
-  modalEl.innerHTML = `
+  if (reflectionModalElement) return;
+  reflectionModalElement = document.createElement('div');
+  reflectionModalElement.className = 'reflection-modal';
+  reflectionModalElement.innerHTML = `
     <div class="reflection-modal-content" role="dialog" aria-modal="true" aria-labelledby="reflection-modal-title">
       <h2 id="reflection-modal-title" class="reflection-modal-title">工夫したこと・これからの課題</h2>
       ${REFLECTIONS.map((reflection: Reflection) => `
@@ -30,14 +30,14 @@ const openModal = (): void => {
       <button type="button" class="reflection-modal-close-btn">閉じる</button>
     </div>
   `;
-  (modalEl.querySelector('.reflection-modal-close-btn') as HTMLButtonElement).addEventListener('click', closeModal);
+  (reflectionModalElement.querySelector('.reflection-modal-close-btn') as HTMLButtonElement).addEventListener('click', closeModal);
   // モーダルの外側（暗いところ）を押しても閉じる
-  modalEl.addEventListener('click', (e: MouseEvent) => {
-    if (e.target === modalEl) closeModal();
+  reflectionModalElement.addEventListener('click', (clickEvent: MouseEvent) => {
+    if (clickEvent.target === reflectionModalElement) closeModal();
   });
   document.addEventListener('keydown', closeOnEscape);
-  document.body.append(modalEl);
-  (modalEl.querySelector('.reflection-modal-close-btn') as HTMLButtonElement).focus();
+  document.body.append(reflectionModalElement);
+  (reflectionModalElement.querySelector('.reflection-modal-close-btn') as HTMLButtonElement).focus();
 };
 
 /** ボタンを押したら「工夫したこと」モーダルを開くようにする */

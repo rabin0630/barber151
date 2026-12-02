@@ -10,7 +10,7 @@ load_dotenv()
 DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./barber151.db")
 
 ## CORSで許可するフロントエンドのURL。カンマ区切り。書いていなければすべて許可(開発用)
-CORS_ORIGINS: list[str] = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
+CORS_ORIGINS: list[str] = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",") if origin.strip()]
 
 ## 管理用APIのトークン。空なら管理用APIはすべて拒否する
 ADMIN_TOKEN: str = os.getenv("ADMIN_TOKEN", "")

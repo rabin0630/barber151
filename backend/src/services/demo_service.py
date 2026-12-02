@@ -9,6 +9,9 @@ from src.time_utils import now_utc, to_utc_naive
 ## 日本時間。ダミーの予約を営業時間内に入れるのに使う
 JST = timezone(timedelta(hours=9))
 
+## 定休日の曜日(datetime.weekday()の値。月曜が0、火曜が1)
+CLOSED_WEEKDAYS = (0, 1)
+
 ## ダミーの予約のお客様の(名前, InstagramのID)。DEMO_DATAがtrueの時だけ使う
 ## 著名人とサッカー選手の公式アカウント。電話番号はすべてDEMO_PHONE_NUMBERにする
 DEMO_CUSTOMERS: list[tuple[str, str]] = [
@@ -47,15 +50,15 @@ def seed_demo_reservations(db: Session) -> None:
 
     now = now_utc()
     today = now.replace(tzinfo=timezone.utc).astimezone(JST).date()
-    count = 0
-    for offset in range(1, DEMO_DAYS + 1):
-        day = today + timedelta(days=offset)
-        if day.weekday() in (0, 1):  # 月・火は定休日
+    reservation_index = 0
+    for days_from_today in range(1, DEMO_DAYS + 1):
+        day = today + timedelta(days=days_from_today)
+        if day.weekday() in CLOSED_WEEKDAYS:
             continue
         for hour in DEMO_HOURS:
-            menu = menus[count % len(menus)]
+            menu = menus[reservation_index % len(menus)]
             start = to_utc_naive(datetime(day.year, day.month, day.day, hour, tzinfo=JST))
-            customer_name, instagram_id = DEMO_CUSTOMERS[count % len(DEMO_CUSTOMERS)]
+            customer_name, instagram_id = DEMO_CUSTOMERS[reservation_index % len(DEMO_CUSTOMERS)]
             reservations_crud.create_reservation(
                 db,
                 customer_name,
@@ -64,7 +67,7 @@ def seed_demo_reservations(db: Session) -> None:
                 menu.id,
                 start,
                 start + timedelta(hours=menu.duration),
-                now - timedelta(hours=count),
+                now - timedelta(hours=reservation_index),
             )
-            count += 1
+            reservation_index += 1
     db.commit()

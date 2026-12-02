@@ -21,11 +21,11 @@ def get_test_db() -> Iterator[Session]:
     Yields:
         Session: テスト用のデータベースのセッション
     """
-    db = TestSessionLocal()
+    db_session = TestSessionLocal()
     try:
-        yield db
+        yield db_session
     finally:
-        db.close()
+        db_session.close()
 
 
 class FakeClock:

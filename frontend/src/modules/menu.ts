@@ -2,41 +2,41 @@ import { fetchMenus } from "../services/apiClient.ts";
 import type { MenuCategory, MenuInfo } from "../types/index.ts";
 import { MENU_CATEGORIES } from "./menuCategories.ts";
 
-const menuPageEL = document.getElementById("step-1-menu") as HTMLDivElement;
+const menuListContainer = document.getElementById("step-1-menu") as HTMLDivElement;
 
 // メニューのカテゴリを作成する関数
 function renderCategory(category: MenuCategory): HTMLDivElement {
-  const menuCategoryEl: HTMLDivElement = document.createElement("div");
-  menuCategoryEl.className = "menu-category";
-  menuCategoryEl.id = `menu-category-${category.id}`;
+  const menuCategoryElement: HTMLDivElement = document.createElement("div");
+  menuCategoryElement.className = "menu-category";
+  menuCategoryElement.id = `menu-category-${category.id}`;
 
-  const menuCategoryTitleEl: HTMLHeadingElement = document.createElement("h3");
-  menuCategoryTitleEl.className = "category-title";
+  const menuCategoryTitleElement: HTMLHeadingElement = document.createElement("h3");
+  menuCategoryTitleElement.className = "category-title";
 
-  const menuCategoryIconEl: HTMLImageElement = document.createElement("img");
-  menuCategoryIconEl.src = category.icon;
-  menuCategoryIconEl.className = "category-icon";
-  menuCategoryIconEl.width = 30;
-  menuCategoryIconEl.height = 30;
+  const menuCategoryIconElement: HTMLImageElement = document.createElement("img");
+  menuCategoryIconElement.src = category.icon;
+  menuCategoryIconElement.className = "category-icon";
+  menuCategoryIconElement.width = 30;
+  menuCategoryIconElement.height = 30;
 
-  menuCategoryTitleEl.appendChild(menuCategoryIconEl);
-  menuCategoryTitleEl.appendChild(document.createTextNode(category.name));
-  menuCategoryEl.appendChild(menuCategoryTitleEl);
-  return menuCategoryEl;
+  menuCategoryTitleElement.appendChild(menuCategoryIconElement);
+  menuCategoryTitleElement.appendChild(document.createTextNode(category.name));
+  menuCategoryElement.appendChild(menuCategoryTitleElement);
+  return menuCategoryElement;
 }
 
 // メニューのカードを作成する関数
-function renderMenuCard(menu: MenuInfo, isFirst: boolean): HTMLLabelElement {
+function renderMenuCard(menu: MenuInfo, isFirstMenuCard: boolean): HTMLLabelElement {
   // --- menucard htmlを作成 ---
   const menuCardDiv: HTMLLabelElement = document.createElement("label");
   menuCardDiv.className = "menu-card";
 
-  const menuRadioBtn: HTMLInputElement = document.createElement("input");
-  menuRadioBtn.type = "radio";
-  menuRadioBtn.name = "menu";
-  menuRadioBtn.value = String(menu.id);
+  const menuRadioButton: HTMLInputElement = document.createElement("input");
+  menuRadioButton.type = "radio";
+  menuRadioButton.name = "menu";
+  menuRadioButton.value = String(menu.id);
   // HTMLの仕様に合わせて、1つ目の項目にrequiredを付与
-  menuRadioBtn.required = isFirst;
+  menuRadioButton.required = isFirstMenuCard;
 
   const menuDetailsDiv: HTMLDivElement = document.createElement("div");
   menuDetailsDiv.className = "menu-details";
@@ -52,7 +52,7 @@ function renderMenuCard(menu: MenuInfo, isFirst: boolean): HTMLLabelElement {
   menuDetailsDiv.appendChild(menuNameSpan);
   menuDetailsDiv.appendChild(menuPriceSpan);
 
-  menuCardDiv.appendChild(menuRadioBtn);
+  menuCardDiv.appendChild(menuRadioButton);
   menuCardDiv.appendChild(menuDetailsDiv);
   return menuCardDiv;
 }
@@ -66,24 +66,24 @@ export async function loadMenus(): Promise<MenuInfo[]> {
   let menus: MenuInfo[];
   try {
     menus = await fetchMenus();
-  } catch (e: unknown) {
-    console.error('メニューの取得に失敗しました', e);
-    menuPageEL.innerHTML = '<p style="text-align: center; color: #991b1b;">メニューを読み込めませんでした。時間をおいて再度お試しください。</p>';
+  } catch (error: unknown) {
+    console.error('メニューの取得に失敗しました', error);
+    menuListContainer.innerHTML = '<p style="text-align: center; color: #991b1b;">メニューを読み込めませんでした。時間をおいて再度お試しください。</p>';
     return [];
   }
 
-  menuPageEL.innerHTML = '';
-  let isFirst: boolean = true;
+  menuListContainer.innerHTML = '';
+  let isFirstMenuCard: boolean = true;
   MENU_CATEGORIES.forEach((category: MenuCategory) => {
     const categoryMenus: MenuInfo[] = menus.filter((menu: MenuInfo) => menu.category === category.id);
     if (categoryMenus.length === 0) return;
 
-    const menuCategoryEl: HTMLDivElement = renderCategory(category);
+    const menuCategoryElement: HTMLDivElement = renderCategory(category);
     categoryMenus.forEach((menu: MenuInfo) => {
-      menuCategoryEl.appendChild(renderMenuCard(menu, isFirst));
-      isFirst = false;
+      menuCategoryElement.appendChild(renderMenuCard(menu, isFirstMenuCard));
+      isFirstMenuCard = false;
     });
-    menuPageEL.appendChild(menuCategoryEl);
+    menuListContainer.appendChild(menuCategoryElement);
   });
   return menus;
 }

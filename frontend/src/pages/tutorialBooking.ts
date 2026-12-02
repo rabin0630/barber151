@@ -3,8 +3,8 @@ import { startBookingTutorial } from '../modules/bookingTutorial.ts';
 import { OTHER_RESERVATIONS, PRACTICE_SLOT, renderTutorialSchedule } from '../modules/tutorialSchedule.ts';
 
 const form = document.getElementById('reservation-form') as HTMLFormElement;
-const footerBackBtn = document.getElementById('footer-back-btn') as HTMLButtonElement;
-const footerNextBtn = document.getElementById('footer-next-btn') as HTMLButtonElement;
+const footerBackButton = document.getElementById('footer-back-btn') as HTMLButtonElement;
+const footerNextButton = document.getElementById('footer-next-btn') as HTMLButtonElement;
 
 /** 段階ごとの要素と、次へ進むボタンの文字。配列の順番が予約の段階の順番である */
 const SCREENS: { contentId: string; indicatorId: string; nextLabel: string }[] = [
@@ -19,12 +19,12 @@ let currentScreen: number = 0;
 /** index番目の段階を表示する */
 const showScreen = (index: number): void => {
   currentScreen = index;
-  SCREENS.forEach((screen, i: number) => {
-    (document.getElementById(screen.contentId) as HTMLElement).classList.toggle('active', i === index);
-    (document.getElementById(screen.indicatorId) as HTMLElement).classList.toggle('active', i === index);
+  SCREENS.forEach((screenElementIdSet, screenIndex: number) => {
+    (document.getElementById(screenElementIdSet.contentId) as HTMLElement).classList.toggle('active', screenIndex === index);
+    (document.getElementById(screenElementIdSet.indicatorId) as HTMLElement).classList.toggle('active', screenIndex === index);
   });
-  footerNextBtn.textContent = SCREENS[index].nextLabel;
-  footerBackBtn.style.visibility = index === 0 ? 'hidden' : 'visible';
+  footerNextButton.textContent = SCREENS[index].nextLabel;
+  footerBackButton.style.visibility = index === 0 ? 'hidden' : 'visible';
 };
 
 /** 予約完了の画面を表示する */
@@ -34,7 +34,7 @@ const showSuccess = (): void => {
   (document.getElementById('sticky-footer') as HTMLElement).style.display = 'none';
 };
 
-footerNextBtn.addEventListener('click', () => {
+footerNextButton.addEventListener('click', () => {
   if (currentScreen < SCREENS.length - 1) {
     showScreen(currentScreen + 1);
   } else {
@@ -42,9 +42,9 @@ footerNextBtn.addEventListener('click', () => {
   }
 });
 
-footerBackBtn.addEventListener('click', () => showScreen(currentScreen - 1));
+footerBackButton.addEventListener('click', () => showScreen(currentScreen - 1));
 
-form.addEventListener('submit', (e: SubmitEvent) => e.preventDefault());
+form.addEventListener('submit', (submitEvent: SubmitEvent) => submitEvent.preventDefault());
 
 renderTutorialSchedule({
   daysToShow: window.innerWidth <= 600 ? 5 : 7,
@@ -55,15 +55,15 @@ renderTutorialSchedule({
     td.className = 'holiday';
   },
   fillEmptyCell: (td, date, hour) => {
-    const btn: HTMLButtonElement = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = '○';
-    btn.className = 'time-slot-btn';
+    const slotButton: HTMLButtonElement = document.createElement('button');
+    slotButton.type = 'button';
+    slotButton.textContent = '○';
+    slotButton.className = 'time-slot-btn';
     if (date === PRACTICE_SLOT.date && hour === PRACTICE_SLOT.hour) {
-      btn.dataset.practice = '';
-      btn.addEventListener('click', () => btn.classList.add('selected'));
+      slotButton.dataset.practice = '';
+      slotButton.addEventListener('click', () => slotButton.classList.add('selected'));
     }
-    td.appendChild(btn);
+    td.appendChild(slotButton);
   },
 });
 

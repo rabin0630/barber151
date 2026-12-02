@@ -19,7 +19,7 @@ export type TutorialReservation = {
   instagramId: string;
 };
 
-const DAYS: TutorialDay[] = [
+const TUTORIAL_DAYS: TutorialDay[] = [
   { date: 5, dayOfWeek: '土', isClosed: false },
   { date: 6, dayOfWeek: '日', isClosed: false },
   { date: 7, dayOfWeek: '月', isClosed: true },
@@ -52,8 +52,8 @@ type ScheduleOptions = {
 };
 
 /** 日付の見出しと、8:00から19:00までの表を描く */
-export function renderTutorialSchedule(options: ScheduleOptions): void {
-  const days: TutorialDay[] = DAYS.slice(0, options.daysToShow);
+export function renderTutorialSchedule(scheduleOptions: ScheduleOptions): void {
+  const days: TutorialDay[] = TUTORIAL_DAYS.slice(0, scheduleOptions.daysToShow);
 
   (document.getElementById('schedule-header-month') as HTMLTableRowElement).innerHTML = `
     <th rowspan="2">日時</th>
@@ -65,31 +65,31 @@ export function renderTutorialSchedule(options: ScheduleOptions): void {
     </th>
   `).join('');
 
-  const body = document.getElementById('schedule-body') as HTMLTableSectionElement;
+  const scheduleBody = document.getElementById('schedule-body') as HTMLTableSectionElement;
   for (let hour: number = 8; hour <= 19; hour++) {
-    const tr: HTMLTableRowElement = document.createElement('tr');
-    const timeTd: HTMLTableCellElement = document.createElement('td');
-    timeTd.textContent = `${hour}:00`;
-    tr.appendChild(timeTd);
+    const tableRow: HTMLTableRowElement = document.createElement('tr');
+    const timeCell: HTMLTableCellElement = document.createElement('td');
+    timeCell.textContent = `${hour}:00`;
+    tableRow.appendChild(timeCell);
 
     days.forEach((day: TutorialDay) => {
-      const reservation: TutorialReservation | undefined = options.reservations.find((r: TutorialReservation) =>
-        r.date === day.date && r.hour <= hour && hour < r.hour + r.duration);
+      const reservation: TutorialReservation | undefined = scheduleOptions.reservations.find((candidate: TutorialReservation) =>
+        candidate.date === day.date && candidate.hour <= hour && hour < candidate.hour + candidate.duration);
       // まとめた予約の2時間目からは、上のセルが結合されているのでセルを作らない
-      if (reservation && options.mergesReservation && reservation.hour !== hour) return;
+      if (reservation && scheduleOptions.mergesReservation && reservation.hour !== hour) return;
 
       const td: HTMLTableCellElement = document.createElement('td');
       if (reservation) {
-        options.fillReservationCell(td, reservation);
-        if (options.mergesReservation) td.rowSpan = reservation.duration;
+        scheduleOptions.fillReservationCell(td, reservation);
+        if (scheduleOptions.mergesReservation) td.rowSpan = reservation.duration;
       } else if (day.isClosed) {
         td.textContent = '-';
         td.className = 'holiday';
       } else {
-        options.fillEmptyCell(td, day.date, hour);
+        scheduleOptions.fillEmptyCell(td, day.date, hour);
       }
-      tr.appendChild(td);
+      tableRow.appendChild(td);
     });
-    body.appendChild(tr);
+    scheduleBody.appendChild(tableRow);
   }
 }

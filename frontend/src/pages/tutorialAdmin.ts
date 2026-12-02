@@ -13,8 +13,8 @@ const PRACTICE_RESERVATION: TutorialReservation = {
   instagramId: 'tim_cook',
 };
 
-(document.getElementById('admin-login-form') as HTMLFormElement).addEventListener('submit', (e: SubmitEvent) => {
-  e.preventDefault();
+(document.getElementById('admin-login-form') as HTMLFormElement).addEventListener('submit', (submitEvent: SubmitEvent) => {
+  submitEvent.preventDefault();
   showAdminMain();
 });
 
