@@ -202,7 +202,7 @@ function renderSchedule(startDate: Date): void {
       dayHeaderCell.classList.add('holiday-text');
     }
 
-    dayHeaderCell.innerHTML = `<div class="th-date-num">${dayDate.getDate()}</div><div class="th-dayDate-of-week">${dayOfWeek}</div>`;
+    dayHeaderCell.innerHTML = `<div class="th-date-num">${dayDate.getDate()}</div><div class="th-day-of-week">${dayOfWeek}</div>`;
     scheduleHeaderRow.appendChild(dayHeaderCell);
   }
 
