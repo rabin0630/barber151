@@ -23,32 +23,32 @@ const indicatorStep2 = document.getElementById('indicator-step2') as HTMLSpanEle
 const indicatorStep3 = document.getElementById('indicator-step3') as HTMLSpanElement;
 
 const stickyFooter = document.getElementById('sticky-footer') as HTMLDivElement;
-const footerBackBtn = document.getElementById('footer-back-btn') as HTMLButtonElement;
-const footerNextBtn = document.getElementById('footer-next-btn') as HTMLButtonElement;
+const footerBackButton = document.getElementById('footer-back-btn') as HTMLButtonElement;
+const footerNextButton = document.getElementById('footer-next-btn') as HTMLButtonElement;
 
-const prevBtns = document.querySelectorAll('.prev-schedule-btn') as NodeListOf<HTMLButtonElement>;
+const prevScheduleButtons = document.querySelectorAll('.prev-schedule-btn') as NodeListOf<HTMLButtonElement>;
 const dateJumpInput = document.getElementById('date-jump') as HTMLInputElement;
-const nextBtns = document.querySelectorAll('.next-schedule-btn') as NodeListOf<HTMLButtonElement>;
+const nextScheduleButtons = document.querySelectorAll('.next-schedule-btn') as NodeListOf<HTMLButtonElement>;
 
-const headerRow = document.getElementById('schedule-header') as HTMLTableRowElement;
-const bodyElement = document.getElementById('schedule-body') as HTMLTableSectionElement;
+const scheduleHeaderRow = document.getElementById('schedule-header') as HTMLTableRowElement;
+const scheduleBody = document.getElementById('schedule-body') as HTMLTableSectionElement;
 
-const summaryMenu = document.getElementById('summary-menu') as HTMLSpanElement;
-const summaryDatetime = document.getElementById('summary-datetime') as HTMLSpanElement;
+const summaryMenuText = document.getElementById('summary-menu') as HTMLSpanElement;
+const summaryDatetimeText = document.getElementById('summary-datetime') as HTMLSpanElement;
 
 
 
 const successContainer = document.getElementById('success-container') as HTMLDivElement;
-const successDatetimeMsg = document.getElementById('success-datetime') as HTMLElement;
-const backToHomeBtn = document.getElementById('back-to-home-btn') as HTMLButtonElement;
+const successDatetimeText = document.getElementById('success-datetime') as HTMLElement;
+const backToHomeButton = document.getElementById('back-to-home-btn') as HTMLButtonElement;
 
 // ==========================================
 // 2. 定数
 // ==========================================
 
 /** 予約可能最大日である */
-const maxDate: Date = new Date();
-maxDate.setMonth(maxDate.getMonth() + 2); // 2ヶ月先まで予約可能と設定
+const latestBookableDate: Date = new Date();
+latestBookableDate.setMonth(latestBookableDate.getMonth() + 2); // 2ヶ月先まで予約可能と設定
 
 // ==========================================
 // 3. 変数
@@ -56,22 +56,22 @@ maxDate.setMonth(maxDate.getMonth() + 2); // 2ヶ月先まで予約可能と設�
 let currentStep: Step = 1;
 
 /** サーバーから取得したメニューである。キーはメニューID（ラジオボタンのvalue） */
-let menuData: Record<string, MenuInfo> = {};
+let menusById: Record<string, MenuInfo> = {};
 
 // --- スケジュール表示の管理変数である ---
 /** カレンダーに表示する最初の日である */
 let currentStartDate: Date = new Date();
 /** セルの表示日数である */
-let daysToShow: number = (window.innerWidth <= 600) ? 5 : 7; // スマホは5日、PCは7日
+let visibleDayCount: number = (window.innerWidth <= 600) ? 5 : 7; // スマホは5日、PCは7日
 
 /** 決定した予約の開始時間と終了時間を格納している配列である */
-let bookedReservations: Reservation[] = [];
+let existingReservations: Reservation[] = [];
 
 // ==========================================
 // 4. 関数
 // ==========================================
 /** --選択したメニューの値を取得する関数-- */
-const getSelectedMenuValue = (): string | null => {
+const getSelectedMenuId = (): string | null => {
   const selectedRadio = document.querySelector('input[name="menu"]:checked') as HTMLInputElement | null;
   return selectedRadio ? selectedRadio.value : null;
 };
@@ -83,12 +83,12 @@ const getSelectedMenuValue = (): string | null => {
 async function loadAndRenderSchedule(): Promise<void> {
   try {
     const reservations: ReservationSlot[] = await fetchReservations();
-    bookedReservations = reservations.map((r: ReservationSlot): Reservation => ({
-      start: new Date(r.start_datetime),
-      end: new Date(r.end_datetime),
+    existingReservations = reservations.map((slot: ReservationSlot): Reservation => ({
+      start: new Date(slot.start_datetime),
+      end: new Date(slot.end_datetime),
     }));
-  } catch (e: unknown) {
-    console.error('予約データの取得に失敗しました', e);
+  } catch (error: unknown) {
+    console.error('予約データの取得に失敗しました', error);
   }
   renderSchedule(currentStartDate);
 }
@@ -96,14 +96,14 @@ async function loadAndRenderSchedule(): Promise<void> {
 /**
  * 必須項目が入力されているか確認し、次へ進むボタンを無効化/有効化する関数である
  */
-const updateNextBtnState = (): void => {
+const updateNextButtonEnabled = (): void => {
   let isEnabled: boolean = false;
   if (currentStep === 1) {
-    const menuVal: string | null = getSelectedMenuValue();
-    isEnabled = !!menuVal;
+    const selectedMenuId: string | null = getSelectedMenuId();
+    isEnabled = !!selectedMenuId;
   } else if (currentStep === 2) {
-    const datetimeVal: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
-    isEnabled = !!datetimeVal;
+    const selectedDatetimeIso: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
+    isEnabled = !!selectedDatetimeIso;
   } else if (currentStep === 3) {
     const isNameFilled: boolean = inputs.name.value.trim() !== '';
     const isInstagramFilled: boolean = inputs.instagram.value.trim() !== '';
@@ -111,7 +111,7 @@ const updateNextBtnState = (): void => {
     // 入力欄のpatternに合わない時も進めない
     isEnabled = isNameFilled && (isInstagramFilled || isPhoneFilled) && form.checkValidity();
   }
-  footerNextBtn.disabled = !isEnabled;
+  footerNextButton.disabled = !isEnabled;
 };
 
 /**
@@ -121,27 +121,27 @@ const updateNextBtnState = (): void => {
  */
 const updateSummary = (): void => {
   /** ---1. 選択したメニューの表示--- */
-  const menuVal: string | null = getSelectedMenuValue();
+  const selectedMenuId: string | null = getSelectedMenuId();
 
-  if (menuVal && menuData[menuVal]) {
-    const menuInfo: MenuInfo = menuData[menuVal];
-    summaryMenu.textContent = `${menuInfo.name} (${menuInfo.price.toLocaleString()}円)`;
+  if (selectedMenuId && menusById[selectedMenuId]) {
+    const menuInfo: MenuInfo = menusById[selectedMenuId];
+    summaryMenuText.textContent = `${menuInfo.name} (${menuInfo.price.toLocaleString()}円)`;
   } else {
-    summaryMenu.textContent = '未選択';
+    summaryMenuText.textContent = '未選択';
   }
 
   /** --2. 選択した予約日付の表示、時間計算 */
   const datetimeInput = document.getElementById('selected-datetime') as HTMLInputElement;
-  const datetimeVal: string = datetimeInput.value;
-  if (datetimeVal && menuVal && menuData[menuVal]) {
-    const d: Date = new Date(datetimeVal);
-    const dayOfWeek: string = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+  const selectedDatetimeIso: string = datetimeInput.value;
+  if (selectedDatetimeIso && selectedMenuId && menusById[selectedMenuId]) {
+    const selectedDatetime: Date = new Date(selectedDatetimeIso);
+    const dayOfWeek: string = ['日', '月', '火', '水', '木', '金', '土'][selectedDatetime.getDay()];
     // 所要時間がある場合は終了時間を計算して表示。
-    const endHour: number = d.getHours() + menuData[menuVal].duration;
-    const datetimeText: string = `${d.getMonth() + 1}月${d.getDate()}日(${dayOfWeek}) ${d.getHours()}:00~${endHour}:00`;
-    summaryDatetime.textContent = datetimeText;
+    const endHour: number = selectedDatetime.getHours() + menusById[selectedMenuId].duration;
+    const datetimeText: string = `${selectedDatetime.getMonth() + 1}月${selectedDatetime.getDate()}日(${dayOfWeek}) ${selectedDatetime.getHours()}:00~${endHour}:00`;
+    summaryDatetimeText.textContent = datetimeText;
   } else {
-    summaryDatetime.textContent = '未選択';
+    summaryDatetimeText.textContent = '未選択';
   }
 };
 
@@ -157,30 +157,30 @@ function renderSchedule(startDate: Date): void {
 
   const headerMonthRow = document.getElementById('schedule-header-month') as HTMLTableRowElement;
   headerMonthRow.innerHTML = '';
-  headerRow.innerHTML = '';
+  scheduleHeaderRow.innerHTML = '';
 
 
-  const thCorner: HTMLTableCellElement = document.createElement('th');
-  thCorner.rowSpan = 2;
-  thCorner.textContent = '日時';
-  headerMonthRow.appendChild(thCorner);
+  const cornerHeaderCell: HTMLTableCellElement = document.createElement('th');
+  cornerHeaderCell.rowSpan = 2;
+  cornerHeaderCell.textContent = '日時';
+  headerMonthRow.appendChild(cornerHeaderCell);
 
-  bodyElement.innerHTML = '';
+  scheduleBody.innerHTML = '';
 
-  const dates: Date[] = [];
+  const visibleDates: Date[] = [];
   let currentMonthStr: string = "";
   let currentMonthTh: HTMLTableCellElement | null = null;
   let colspanCount: number = 0;
 
   /** ---2.セルのレンダリング--- */
-  for (let i: number = 0; i < daysToShow; i++) {
+  for (let dayOffset: number = 0; dayOffset < visibleDayCount; dayOffset++) {
 
-    const d: Date = new Date(startDate);
-    d.setDate(startDate.getDate() + i);
+    const dayDate: Date = new Date(startDate);
+    dayDate.setDate(startDate.getDate() + dayOffset);
 
-    const dayOfWeek: string = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
-    const monthStr: string = `${d.getFullYear()}年${d.getMonth() + 1}月`;
-    dates.push(d);
+    const dayOfWeek: string = ['日', '月', '火', '水', '木', '金', '土'][dayDate.getDay()];
+    const monthStr: string = `${dayDate.getFullYear()}年${dayDate.getMonth() + 1}月`;
+    visibleDates.push(dayDate);
 
 
     if (monthStr !== currentMonthStr) {
@@ -196,14 +196,14 @@ function renderSchedule(startDate: Date): void {
     }
 
 
-    const th: HTMLTableCellElement = document.createElement('th');
+    const dayHeaderCell: HTMLTableCellElement = document.createElement('th');
 
-    if (d.getDay() === 1 || d.getDay() === 2) {
-      th.classList.add('holiday-text');
+    if (dayDate.getDay() === 1 || dayDate.getDay() === 2) {
+      dayHeaderCell.classList.add('holiday-text');
     }
 
-    th.innerHTML = `<div class="th-date-num">${d.getDate()}</div><div class="th-day-of-week">${dayOfWeek}</div>`;
-    headerRow.appendChild(th);
+    dayHeaderCell.innerHTML = `<div class="th-date-num">${dayDate.getDate()}</div><div class="th-dayDate-of-week">${dayOfWeek}</div>`;
+    scheduleHeaderRow.appendChild(dayHeaderCell);
   }
 
   /** ---1. 関数作成の準備--- */
@@ -211,10 +211,10 @@ function renderSchedule(startDate: Date): void {
   const now: Date = new Date();
 
 
-  const menuVal: string | null = getSelectedMenuValue();
+  const selectedMenuId: string | null = getSelectedMenuId();
   let duration: number = 1; // 未選択またはデフォルトは1時間
-  if (menuVal && menuData[menuVal]) {
-    duration = menuData[menuVal].duration;
+  if (selectedMenuId && menusById[selectedMenuId]) {
+    duration = menusById[selectedMenuId].duration;
   }
 
   /** ---2. セルのレンダリング--- */
@@ -230,8 +230,8 @@ function renderSchedule(startDate: Date): void {
     if (day === 1 || day === 2 || slotStart < now) return 'unavailable';
 
     // その時間自体に予約が入っているか
-    for (const res of bookedReservations) {
-      if (res.start < slotEnd && res.end > slotStart) {
+    for (const existingReservation of existingReservations) {
+      if (existingReservation.start < slotEnd && existingReservation.end > slotStart) {
         return 'booked'; // 確実に他人の予約が入っている
       }
     }
@@ -241,15 +241,15 @@ function renderSchedule(startDate: Date): void {
 
   for (let hour: number = 8; hour <= 19; hour++) {
     // セルを作成しそこに時間を表示する（8:00から19:00まで）
-    const tr: HTMLTableRowElement = document.createElement('tr');
-    const timeTd: HTMLTableCellElement = document.createElement('td');
-    timeTd.textContent = `${hour}:00`;
-    tr.appendChild(timeTd);
+    const hourRow: HTMLTableRowElement = document.createElement('tr');
+    const hourLabelCell: HTMLTableCellElement = document.createElement('td');
+    hourLabelCell.textContent = `${hour}:00`;
+    hourRow.appendChild(hourLabelCell);
 
-    dates.forEach((date: Date) => {
+    visibleDates.forEach((date: Date) => {
       /** --1. セルの作成-- */
       // セルを作成する
-      const td: HTMLTableCellElement = document.createElement('td');
+      const slotCell: HTMLTableCellElement = document.createElement('td');
       // 判定用の日時オブジェクトを作成（その日の該当時間）
       const slotTime: Date = new Date(date);
       slotTime.setHours(hour, 0, 0, 0);
@@ -257,75 +257,75 @@ function renderSchedule(startDate: Date): void {
       /** --2.状態表示-- */
       const status: SlotStatus = getSlotStatus(date, hour);
       if (status === 'unavailable') {
-        td.textContent = '-';
-        td.className = 'holiday';
+        slotCell.textContent = '-';
+        slotCell.className = 'holiday';
       } else if (status === 'booked') {
-        td.textContent = '❌';
-        td.className = 'holiday';
+        slotCell.textContent = '❌';
+        slotCell.className = 'holiday';
       } else {
-        const btn: HTMLButtonElement = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = '○';
-        btn.className = 'time-slot-btn';
-        btn.dataset.datetime = slotTime.toISOString();
+        const slotButton: HTMLButtonElement = document.createElement('button');
+        slotButton.type = 'button';
+        slotButton.textContent = '○';
+        slotButton.className = 'time-slot-btn';
+        slotButton.dataset.datetime = slotTime.toISOString();
 
         // カレンダー切り替え時などに、選択済みの時間ならスタイルを復元
-        const currentSelected: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
-        if (currentSelected) {
-          for (let i: number = 0; i < duration; i++) {
-            const targetTime: Date = new Date(currentSelected);
-            targetTime.setHours(targetTime.getHours() + i);
-            if (targetTime.getTime() === slotTime.getTime()) {
-              btn.classList.add('selected');
+        const currentSelectedDatetimeIso: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
+        if (currentSelectedDatetimeIso) {
+          for (let hourOffset: number = 0; hourOffset < duration; hourOffset++) {
+            const selectedCoveredTime: Date = new Date(currentSelectedDatetimeIso);
+            selectedCoveredTime.setHours(selectedCoveredTime.getHours() + hourOffset);
+            if (selectedCoveredTime.getTime() === slotTime.getTime()) {
+              slotButton.classList.add('selected');
             }
           }
         }
         // ボタンを押した時、メニューが選択されてない場合のエラー表示
-        btn.onclick = () => {
-          if (!getSelectedMenuValue()) {
+        slotButton.onclick = () => {
+          if (!getSelectedMenuId()) {
             return;
           }
 
           // 所要時間分の連続した空きがあるかチェック
-          let canBook: boolean = true;
-          for (let i: number = 0; i < duration; i++) {
-            const checkHour: number = hour + i;
+          let isSlotBookable: boolean = true;
+          for (let hourOffset: number = 0; hourOffset < duration; hourOffset++) {
+            const checkHour: number = hour + hourOffset;
             if (checkHour > 19) {
-              canBook = false;
+              isSlotBookable = false;
               break;
             }
             if (getSlotStatus(date, checkHour) !== 'available') {
-              canBook = false;
+              isSlotBookable = false;
               break;
             }
           }
 
-          if (!canBook) {
+          if (!isSlotBookable) {
             return;
           }
 
 
-          document.querySelectorAll<HTMLButtonElement>('.time-slot-btn').forEach((b: HTMLButtonElement) => b.classList.remove('selected'));
+          document.querySelectorAll<HTMLButtonElement>('.time-slot-btn').forEach((button: HTMLButtonElement) => button.classList.remove('selected'));
 
           // 所要時間分だけボタンを青く（選択状態に）する
-          for (let i: number = 0; i < duration; i++) {
-            const t: Date = new Date(slotTime);
-            t.setHours(t.getHours() + i);
-            const targetBtn: HTMLButtonElement | null = document.querySelector<HTMLButtonElement>(`.time-slot-btn[data-datetime="${t.toISOString()}"]`);
-            if (targetBtn) {
-              targetBtn.classList.add('selected');
+          for (let hourOffset: number = 0; hourOffset < duration; hourOffset++) {
+            const coveredSlotTime: Date = new Date(slotTime);
+            coveredSlotTime.setHours(coveredSlotTime.getHours() + hourOffset);
+            const coveredSlotButton: HTMLButtonElement | null = document.querySelector<HTMLButtonElement>(`.time-slot-btn[data-datetime="${coveredSlotTime.toISOString()}"]`);
+            if (coveredSlotButton) {
+              coveredSlotButton.classList.add('selected');
             }
           }
 
           (document.getElementById('selected-datetime') as HTMLInputElement).value = slotTime.toISOString();
           updateSummary();
-          updateNextBtnState();
+          updateNextButtonEnabled();
         };
-        td.appendChild(btn);
+        slotCell.appendChild(slotButton);
       }
-      tr.appendChild(td);
+      hourRow.appendChild(slotCell);
     });
-    bodyElement.appendChild(tr);
+    scheduleBody.appendChild(hourRow);
   }
 
   // スケジュール描画後にヘッダー位置を再計算
@@ -379,14 +379,14 @@ function updateStickyHeaderOffset(): void {
 // ==========================================
 
 // ステップ遷移ロジック
-footerNextBtn.addEventListener('click', () => {
+footerNextButton.addEventListener('click', () => {
   if (currentStep === 1) {
-    const menuVal: string | null = getSelectedMenuValue();
-    if (!menuVal || !menuData[menuVal]) {
+    const selectedMenuId: string | null = getSelectedMenuId();
+    if (!selectedMenuId || !menusById[selectedMenuId]) {
       return;
     }
 
-    const menuInfo: MenuInfo = menuData[menuVal];
+    const menuInfo: MenuInfo = menusById[selectedMenuId];
     step2MenuName.textContent = menuInfo.name;
     step2MenuPrice.textContent = menuInfo.price.toLocaleString();
     step2MenuDuration.textContent = menuInfo.duration.toString();
@@ -398,17 +398,17 @@ footerNextBtn.addEventListener('click', () => {
     indicatorStep1.classList.remove('active');
     indicatorStep2.classList.add('active');
 
-    footerNextBtn.textContent = '内容確認へ';
-    footerBackBtn.style.visibility = 'visible'; // 戻るボタンを表示
+    footerNextButton.textContent = '内容確認へ';
+    footerBackButton.style.visibility = 'visible'; // 戻るボタンを表示
     currentStep = 2;
     renderSchedule(currentStartDate);
-    updateNextBtnState();
+    updateNextButtonEnabled();
 
     // Step2が表示された直後にオフセットを再計算
     requestAnimationFrame(() => updateStickyHeaderOffset());
   } else if (currentStep === 2) {
-    const datetimeVal: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
-    if (!datetimeVal) {
+    const selectedDatetimeIso: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
+    if (!selectedDatetimeIso) {
       return;
     }
 
@@ -418,18 +418,18 @@ footerNextBtn.addEventListener('click', () => {
     indicatorStep2.classList.remove('active');
     indicatorStep3.classList.add('active');
 
-    footerNextBtn.textContent = '予約を確定する';
+    footerNextButton.textContent = '予約を確定する';
     currentStep = 3;
     updateSummary();
-    updateNextBtnState();
+    updateNextButtonEnabled();
   } else if (currentStep === 3) {
-    const submitBtn = document.getElementById('submit-button') as HTMLButtonElement;
-    submitBtn.click();
+    const submitButton = document.getElementById('submit-button') as HTMLButtonElement;
+    submitButton.click();
   }
 });
 
 // フッターの戻るボタン（←）の制御
-footerBackBtn.addEventListener('click', () => {
+footerBackButton.addEventListener('click', () => {
   if (currentStep === 2) {
     step2Date.classList.remove('active');
     step1Menu.classList.add('active');
@@ -437,12 +437,12 @@ footerBackBtn.addEventListener('click', () => {
     indicatorStep2.classList.remove('active');
     indicatorStep1.classList.add('active');
 
-    footerNextBtn.textContent = '日時確認へ';
-    footerBackBtn.style.visibility = 'hidden'; // Step1では戻るボタンを非表示
+    footerNextButton.textContent = '日時確認へ';
+    footerBackButton.style.visibility = 'hidden'; // Step1では戻るボタンを非表示
     currentStep = 1;
 
     updateStickyHeaderOffset();
-    updateNextBtnState();
+    updateNextButtonEnabled();
   } else if (currentStep === 3) {
     step3Confirm.classList.remove('active');
     step2Date.classList.add('active');
@@ -450,20 +450,20 @@ footerBackBtn.addEventListener('click', () => {
     indicatorStep3.classList.remove('active');
     indicatorStep2.classList.add('active');
 
-    footerNextBtn.textContent = '内容確認へ';
+    footerNextButton.textContent = '内容確認へ';
     // 戻るボタンは表示のまま
     currentStep = 2;
 
     updateStickyHeaderOffset();
-    updateNextBtnState();
+    updateNextButtonEnabled();
   }
 });
 
 // 画面リサイズ時に表示日数を更新する
 window.addEventListener('resize', () => {
-  const newDaysToShow: number = window.innerWidth <= 600 ? 5 : 7;
-  if (newDaysToShow !== daysToShow) {
-    daysToShow = newDaysToShow;
+  const newVisibleDayCount: number = window.innerWidth <= 600 ? 5 : 7;
+  if (newVisibleDayCount !== visibleDayCount) {
+    visibleDayCount = newVisibleDayCount;
     renderSchedule(currentStartDate);
   }
 
@@ -476,7 +476,7 @@ if (dateJumpInput) {
   const today: Date = new Date();
   const todayStr: string = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   dateJumpInput.min = todayStr;
-  const maxStr: string = `${maxDate.getFullYear()}-${String(maxDate.getMonth() + 1).padStart(2, '0')}-${String(maxDate.getDate()).padStart(2, '0')}`;
+  const maxStr: string = `${latestBookableDate.getFullYear()}-${String(latestBookableDate.getMonth() + 1).padStart(2, '0')}-${String(latestBookableDate.getDate()).padStart(2, '0')}`;
   dateJumpInput.max = maxStr;
 
   // --- 2. イベントリスナーの登録 ---
@@ -491,30 +491,30 @@ if (dateJumpInput) {
 
 // メニュー変更時にサマリーとスケジュールを更新
 // ラジオボタンはメニュー取得後に描画されるため、Step1全体で変更を受け取る
-step1Menu.addEventListener('change', (e: Event) => {
-  const target = e.target as HTMLInputElement;
+step1Menu.addEventListener('change', (event: Event) => {
+  const target = event.target as HTMLInputElement;
   if (target.name !== 'menu') return;
   (document.getElementById('selected-datetime') as HTMLInputElement).value = ''; // 必要な枠数が変わるため選択日時をリセット
   updateSummary();
   renderSchedule(currentStartDate);
-  updateNextBtnState();
+  updateNextButtonEnabled();
 });
 
 [inputs.name, inputs.instagram, inputs.phone].forEach((input: HTMLInputElement) => {
-  input.addEventListener('input', updateNextBtnState);
+  input.addEventListener('input', updateNextButtonEnabled);
 });
 
 // 矢印ボタンのイベントリスナー
-nextBtns.forEach((btn: HTMLButtonElement) => {
-  btn.addEventListener('click', () => {
-    currentStartDate.setDate(currentStartDate.getDate() + daysToShow);
+nextScheduleButtons.forEach((button: HTMLButtonElement) => {
+  button.addEventListener('click', () => {
+    currentStartDate.setDate(currentStartDate.getDate() + visibleDayCount);
     renderSchedule(currentStartDate);
   });
 });
 
-prevBtns.forEach((btn: HTMLButtonElement) => {
-  btn.addEventListener('click', () => {
-    currentStartDate.setDate(currentStartDate.getDate() - daysToShow);
+prevScheduleButtons.forEach((button: HTMLButtonElement) => {
+  button.addEventListener('click', () => {
+    currentStartDate.setDate(currentStartDate.getDate() - visibleDayCount);
     const today: Date = new Date();
     today.setHours(0, 0, 0, 0);
     // 今日より過去には戻れないように制限
@@ -525,19 +525,19 @@ prevBtns.forEach((btn: HTMLButtonElement) => {
   });
 });
 
-form.addEventListener('submit', async (e: SubmitEvent) => {
-  e.preventDefault();
+form.addEventListener('submit', async (submitEvent: SubmitEvent) => {
+  submitEvent.preventDefault();
   const customerName: string = inputs.name.value;
   const instagramId: string = inputs.instagram.value;
   const phoneNumber: string = inputs.phone.value;
-  const menuId: number = Number(getSelectedMenuValue());
-  const datetime: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
+  const menuId: number = Number(getSelectedMenuId());
+  const reservationDatetimeIso: string = (document.getElementById('selected-datetime') as HTMLInputElement).value;
 
   if (!instagramId.trim() && !phoneNumber.trim()) {
     return;
   }
 
-  if (!datetime) {
+  if (!reservationDatetimeIso) {
     return;
   }
 
@@ -547,19 +547,19 @@ form.addEventListener('submit', async (e: SubmitEvent) => {
       instagram_id: instagramId,
       phone_number: phoneNumber,
       menu_id: menuId,
-      reservation_date: datetime
+      reservation_date: reservationDatetimeIso
     }, '予約に失敗しました。');
 
     // 予約完了画面への切り替え
-    const selectedDatetimeStr: string | null = summaryDatetime.textContent; // 例: "4/30(火) 10:00 〜 11:00"
+    const selectedDatetimeStr: string | null = summaryDatetimeText.textContent; // 例: "4/30(火) 10:00 〜 11:00"
     formContainer.style.display = 'none';
     successContainer.style.display = 'block';
-    successDatetimeMsg.textContent = selectedDatetimeStr || '';
+    successDatetimeText.textContent = selectedDatetimeStr || '';
     stickyFooter.style.display = 'none';
 
     form.reset();
     (document.getElementById('selected-datetime') as HTMLInputElement).value = '';
-    footerNextBtn.textContent = '日時確認へ';
+    footerNextButton.textContent = '日時確認へ';
     currentStep = 1;
     indicatorStep3.classList.remove('active');
     indicatorStep1.classList.add('active');
@@ -570,21 +570,21 @@ form.addEventListener('submit', async (e: SubmitEvent) => {
     updateSummary();
     currentStartDate = new Date(); // 予約完了後は今日の日付に戻す
     loadAndRenderSchedule(); // サーバーから最新の予約状況を再取得
-  } catch (e: unknown) {
+  } catch (error: unknown) {
     // 送信失敗時の処理
-    alert((e instanceof Error && e.message) || 'サーバーエラーが発生しました。再度お試しください。');
+    alert((error instanceof Error && error.message) || 'サーバーエラーが発生しました。再度お試しください。');
   }
 });
 
 // ホームに戻るボタン
-backToHomeBtn.addEventListener('click', () => {
+backToHomeButton.addEventListener('click', () => {
   successContainer.style.display = 'none';
   formContainer.style.display = 'block';
   stickyFooter.style.display = 'flex';
 
   // 初期状態を明示
   currentStep = 1;
-  footerBackBtn.style.visibility = 'hidden'; // Step1では戻るボタンを非表示
+  footerBackButton.style.visibility = 'hidden'; // Step1では戻るボタンを非表示
   indicatorStep1.classList.add('active');
   indicatorStep2.classList.remove('active');
   indicatorStep3.classList.remove('active');
@@ -595,7 +595,7 @@ backToHomeBtn.addEventListener('click', () => {
   step2Date.classList.remove('active');
   step3Confirm.classList.remove('active');
   updateStickyHeaderOffset();
-  updateNextBtnState();
+  updateNextButtonEnabled();
 });
 
 // フッターの「工夫したこと」ボタン
@@ -603,12 +603,12 @@ setupReflectionButton(document.getElementById('reflection-btn'));
 
 document.addEventListener('DOMContentLoaded', () => {
   updateStickyHeaderOffset();
-  updateNextBtnState(); // 初期ロード時の状態をセット
+  updateNextButtonEnabled(); // 初期ロード時の状態をセット
 });
 
 // 初期表示としてメニューとスケジュールを生成
 loadMenus().then((menus: MenuInfo[]) => {
-  menuData = Object.fromEntries(menus.map((menu: MenuInfo) => [String(menu.id), menu]));
-  updateNextBtnState();
+  menusById = Object.fromEntries(menus.map((menu: MenuInfo) => [String(menu.id), menu]));
+  updateNextButtonEnabled();
 });
 loadAndRenderSchedule();
