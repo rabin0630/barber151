@@ -13,7 +13,7 @@ const PHONE_NUMBER_SEPARATORS = /[\s\-‐‑–—−ー－]/g;
  */
 const normalizePhoneNumber = (value: string): string =>
   value
-    .replace(/[０-９]/g, (c: string): string => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[０-９]/g, (character: string): string => String.fromCharCode(character.charCodeAt(0) - 0xfee0))
     .replace(PHONE_NUMBER_SEPARATORS, '');
 
 /** 空、または数字11桁になる時にtrueを返す（空の時は「どちらか必須」のチェックに任せる） */
