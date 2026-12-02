@@ -41,73 +41,73 @@ def reserve(client: TestClient, reservation_date: str, menu_name: str = "カッ�
     return client.post("/reservations", json=body)
 
 
-def test_create_reservation(client: TestClient, db: Session):
+def test_create_reservation(client: TestClient, db_session: Session):
     # メニューの所要時間から終了時刻を決めて登録できる
     response = reserve(client, "2026-10-12T01:00:00.000Z", menu_name="パンチパーマ")
 
     assert response.status_code == 200
     assert response.json() == {"message": "予約が完了しました！"}
-    reservation = db.query(Reservation).one()
+    reservation = db_session.query(Reservation).one()
     assert reservation.start_datetime.isoformat() == "2026-10-12T01:00:00"
     assert reservation.end_datetime.isoformat() == "2026-10-12T04:00:00"
 
 
-def test_contact_required(client: TestClient, db: Session):
+def test_contact_required(client: TestClient, db_session: Session):
     # InstagramのIDも電話番号もないと登録できない
     response = reserve(client, "2026-10-12T01:00:00.000Z", instagram_id="", phone_number="")
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Instagram ID または 電話番号のどちらかを入力してください。"}
-    assert db.query(Reservation).count() == 0
+    assert db_session.query(Reservation).count() == 0
 
 
-def test_contact_blank_only(client: TestClient, db: Session):
+def test_contact_blank_only(client: TestClient, db_session: Session):
     # 空白だけのInstagramのIDや電話番号は、入力なしとして扱う
     response = reserve(client, "2026-10-12T01:00:00.000Z", instagram_id="  ", phone_number="　")
 
     assert response.status_code == 400
-    assert db.query(Reservation).count() == 0
+    assert db_session.query(Reservation).count() == 0
 
 
-def test_contact_instagram_only(client: TestClient, db: Session):
+def test_contact_instagram_only(client: TestClient, db_session: Session):
     # InstagramのIDだけでも登録できる。前後の空白は取り除く
     response = reserve(client, "2026-10-12T01:00:00.000Z", instagram_id=" barber151 ")
 
     assert response.status_code == 200
-    reservation = db.query(Reservation).one()
+    reservation = db_session.query(Reservation).one()
     assert reservation.instagram_id == "barber151"
     assert reservation.phone_number is None
 
 
-def test_instagram_id_at_mark(client: TestClient, db: Session):
+def test_instagram_id_at_mark(client: TestClient, db_session: Session):
     # 先頭の@は取り除いて保存する
     response = reserve(client, "2026-10-12T01:00:00.000Z", instagram_id="@barber_151.jp")
 
     assert response.status_code == 200
-    assert db.query(Reservation).one().instagram_id == "barber_151.jp"
+    assert db_session.query(Reservation).one().instagram_id == "barber_151.jp"
 
 
 @pytest.mark.parametrize("instagram_id", ["barber 151", "barber-151", "バーバー", "a" * 31])
-def test_instagram_id_invalid(client: TestClient, db: Session, instagram_id: str):
+def test_instagram_id_invalid(client: TestClient, db_session: Session, instagram_id: str):
     # 英数字・ピリオド・アンダースコアの30文字以内でないと登録できない
     response = reserve(client, "2026-10-12T01:00:00.000Z", instagram_id=instagram_id)
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Instagram IDは英数字・ピリオド・アンダースコアの30文字以内で入力してください。"}
-    assert db.query(Reservation).count() == 0
+    assert db_session.query(Reservation).count() == 0
 
 
-def test_invalid_menu(client: TestClient, db: Session):
+def test_invalid_menu(client: TestClient, db_session: Session):
     # ないメニューでは登録できない
     body = {"name": "山田", "phone_number": "09000000000", "menu_id": 999, "reservation_date": "2026-10-12T01:00:00.000Z"}
     response = client.post("/reservations", json=body)
 
     assert response.status_code == 400
     assert response.json() == {"detail": "無効なメニューです。"}
-    assert db.query(Reservation).count() == 0
+    assert db_session.query(Reservation).count() == 0
 
 
-def test_deleted_menu(admin_client: TestClient, db: Session):
+def test_deleted_menu(admin_client: TestClient, db_session: Session):
     # 削除したメニューでは登録できない
     admin_client.delete(f"/menus/{menu_id_of('カット')}")
 
@@ -115,10 +115,10 @@ def test_deleted_menu(admin_client: TestClient, db: Session):
 
     assert response.status_code == 400
     assert response.json() == {"detail": "無効なメニューです。"}
-    assert db.query(Reservation).count() == 0
+    assert db_session.query(Reservation).count() == 0
 
 
-def test_overlapping_reservation(client: TestClient, db: Session):
+def test_overlapping_reservation(client: TestClient, db_session: Session):
     # 時間が重なる予約は登録できないが、ちょうど終わった時刻からは登録できる
     reserve(client, "2026-10-12T01:00:00.000Z", menu_name="カラー")
 
@@ -128,7 +128,7 @@ def test_overlapping_reservation(client: TestClient, db: Session):
     assert overlapped.status_code == 400
     assert overlapped.json() == {"detail": "申し訳ありません。この時間はすでに予約が埋まっています。"}
     assert adjacent.status_code == 200
-    assert db.query(Reservation).count() == 2
+    assert db_session.query(Reservation).count() == 2
 
 
 def test_overlap_with_other_timezone(client: TestClient):
@@ -195,7 +195,7 @@ def test_get_admin_reservations(admin_client: TestClient):
     }
 
 
-def test_cancel_reservation(admin_client: TestClient, db: Session):
+def test_cancel_reservation(admin_client: TestClient, db_session: Session):
     # 取り消すと一覧に出なくなり、同じ時間にまた予約できる。DBには残る
     reserve(admin_client, "2026-10-12T01:00:00.000Z")
 
@@ -204,7 +204,7 @@ def test_cancel_reservation(admin_client: TestClient, db: Session):
     assert response.status_code == 204
     assert admin_client.get("/admin/reservations").json() == {"reservations": []}
     assert admin_client.get("/reservations").json() == {"reservations": []}
-    assert db.get(Reservation, 1).status == "cancelled"
+    assert db_session.get(Reservation, 1).status == "cancelled"
     assert reserve(admin_client, "2026-10-12T01:00:00.000Z").status_code == 200
 
 
@@ -220,17 +220,17 @@ def test_cancel_reservation_not_found(admin_client: TestClient):
         assert response.json() == {"detail": "予約が見つかりません。"}
 
 
-def test_cancel_reservation_requires_token(client: TestClient, db: Session):
+def test_cancel_reservation_requires_token(client: TestClient, db_session: Session):
     # トークンがないと取り消せない
     reserve(client, "2026-10-12T01:00:00.000Z")
 
     response = client.delete("/admin/reservations/1")
 
     assert response.status_code == 401
-    assert db.get(Reservation, 1).status == "confirmed"
+    assert db_session.get(Reservation, 1).status == "confirmed"
 
 
-def test_change_reservation_menu(admin_client: TestClient, db: Session):
+def test_change_reservation_menu(admin_client: TestClient, db_session: Session):
     # メニューを変えると、所要時間に合わせて終了時刻も変わる
     reserve(admin_client, "2026-10-12T01:00:00.000Z", menu_name="カット")
 
@@ -239,12 +239,12 @@ def test_change_reservation_menu(admin_client: TestClient, db: Session):
     assert response.status_code == 200
     assert response.json()["menu_name"] == "パンチパーマ"
     assert response.json()["end_datetime"] == "2026-10-12T04:00:00Z"
-    reservation = db.get(Reservation, 1)
+    reservation = db_session.get(Reservation, 1)
     assert reservation.menu_id == menu_id_of("パンチパーマ")
     assert reservation.end_datetime.isoformat() == "2026-10-12T04:00:00"
 
 
-def test_change_reservation_menu_overlap(admin_client: TestClient, db: Session):
+def test_change_reservation_menu_overlap(admin_client: TestClient, db_session: Session):
     # 長くして次の予約と重なる時は変えない。ちょうど次の予約の前までなら変えられる
     reserve(admin_client, "2026-10-12T01:00:00.000Z", menu_name="カット")
     reserve(admin_client, "2026-10-12T03:00:00.000Z", menu_name="カット")
@@ -255,7 +255,7 @@ def test_change_reservation_menu_overlap(admin_client: TestClient, db: Session):
     assert overlapped.status_code == 409
     assert overlapped.json() == {"detail": "このあと予約している人がいるため延長できません。"}
     assert adjacent.status_code == 200
-    assert db.get(Reservation, 1).end_datetime.isoformat() == "2026-10-12T03:00:00"
+    assert db_session.get(Reservation, 1).end_datetime.isoformat() == "2026-10-12T03:00:00"
 
 
 def test_change_reservation_menu_shorter(admin_client: TestClient):
@@ -283,7 +283,7 @@ def test_change_reservation_menu_requires_token(client: TestClient):
     assert client.patch("/admin/reservations/1", json={"menu_id": 1}).status_code == 401
 
 
-def test_change_reservation_contacts(admin_client: TestClient, db: Session):
+def test_change_reservation_contacts(admin_client: TestClient, db_session: Session):
     # 連絡先は予約した時と同じ形に整えて保存する
     reserve(admin_client, "2026-10-12T01:00:00.000Z", phone_number="09000000000")
 
@@ -294,11 +294,11 @@ def test_change_reservation_contacts(admin_client: TestClient, db: Session):
     assert response.status_code == 200
     assert response.json()["instagram_id"] == "new_id"
     assert response.json()["phone_number"] == "08011112222"
-    reservation = db.get(Reservation, 1)
+    reservation = db_session.get(Reservation, 1)
     assert (reservation.instagram_id, reservation.phone_number) == ("new_id", "08011112222")
 
 
-def test_change_reservation_contacts_clear_one(admin_client: TestClient, db: Session):
+def test_change_reservation_contacts_clear_one(admin_client: TestClient, db_session: Session):
     # どちらかが残っていれば、もう片方は消せる
     reserve(admin_client, "2026-10-12T01:00:00.000Z", instagram_id="barber", phone_number="09000000000")
 
@@ -307,7 +307,7 @@ def test_change_reservation_contacts_clear_one(admin_client: TestClient, db: Ses
     )
 
     assert response.status_code == 200
-    assert db.get(Reservation, 1).phone_number is None
+    assert db_session.get(Reservation, 1).phone_number is None
 
 
 @pytest.mark.parametrize(
@@ -321,7 +321,7 @@ def test_change_reservation_contacts_clear_one(admin_client: TestClient, db: Ses
         ),
     ],
 )
-def test_change_reservation_contacts_invalid(admin_client: TestClient, db: Session, contacts, detail):
+def test_change_reservation_contacts_invalid(admin_client: TestClient, db_session: Session, contacts, detail):
     # 予約した時と同じルールに合わない時は変えない
     reserve(admin_client, "2026-10-12T01:00:00.000Z", phone_number="09000000000")
 
@@ -329,7 +329,7 @@ def test_change_reservation_contacts_invalid(admin_client: TestClient, db: Sessi
 
     assert response.status_code == 400
     assert response.json() == {"detail": detail}
-    assert db.get(Reservation, 1).phone_number == "09000000000"
+    assert db_session.get(Reservation, 1).phone_number == "09000000000"
 
 
 def test_change_reservation_contacts_errors(client: TestClient, admin_client: TestClient):
@@ -342,7 +342,7 @@ def test_change_reservation_contacts_errors(client: TestClient, admin_client: Te
     assert client.patch("/admin/reservations/1/contacts", json=body).status_code == 401
 
 
-def test_change_reservation_name(admin_client: TestClient, db: Session):
+def test_change_reservation_name(admin_client: TestClient, db_session: Session):
     # 名前を書き換える。前後の空白は取り除く
     reserve(admin_client, "2026-10-12T01:00:00.000Z")
 
@@ -350,10 +350,10 @@ def test_change_reservation_name(admin_client: TestClient, db: Session):
 
     assert response.status_code == 200
     assert response.json()["customer_name"] == "山田 花子"
-    assert db.get(Reservation, 1).customer_name == "山田 花子"
+    assert db_session.get(Reservation, 1).customer_name == "山田 花子"
 
 
-def test_change_reservation_name_errors(client: TestClient, admin_client: TestClient, db: Session):
+def test_change_reservation_name_errors(client: TestClient, admin_client: TestClient, db_session: Session):
     # 空の名前は400、ない予約は404、トークンがないと401。どれも変えない
     reserve(client, "2026-10-12T01:00:00.000Z")
 
@@ -364,7 +364,7 @@ def test_change_reservation_name_errors(client: TestClient, admin_client: TestCl
     assert admin_client.patch("/admin/reservations/999/name", json={"customer_name": "a"}).status_code == 404
     client.headers.pop("Authorization")
     assert client.patch("/admin/reservations/1/name", json={"customer_name": "a"}).status_code == 401
-    assert db.get(Reservation, 1).customer_name == "山田"
+    assert db_session.get(Reservation, 1).customer_name == "山田"
 
 
 def test_get_history(admin_client: TestClient):
@@ -400,15 +400,15 @@ def test_admin_token_not_set(admin_client: TestClient, monkeypatch):
     assert admin_client.get("/history").status_code == 401
 
 
-def test_seed_demo_reservations(db: Session):
+def test_seed_demo_reservations(db_session: Session):
     # 定休日(月・火)を除いた日に、重ならないダミーの予約を入れる。2回目は入れ直すので、件数は変わらない
-    reservation_service.seed_demo_reservations(db)
-    reservations = db.query(Reservation).order_by(Reservation.start_datetime).all()
+    reservation_service.seed_demo_reservations(db_session)
+    reservations = db_session.query(Reservation).order_by(Reservation.start_datetime).all()
 
     assert len(reservations) > 0
-    for r in reservations:
-        start_jst = r.start_datetime.replace(tzinfo=timezone.utc).astimezone(reservation_service.JST)
-        end_jst = r.end_datetime.replace(tzinfo=timezone.utc).astimezone(reservation_service.JST)
+    for reservation in reservations:
+        start_jst = reservation.start_datetime.replace(tzinfo=timezone.utc).astimezone(reservation_service.JST)
+        end_jst = reservation.end_datetime.replace(tzinfo=timezone.utc).astimezone(reservation_service.JST)
         assert start_jst.weekday() not in (0, 1)
         assert 8 <= start_jst.hour and end_jst.hour <= 20
     for before, after in zip(reservations, reservations[1:]):
@@ -418,25 +418,25 @@ def test_seed_demo_reservations(db: Session):
     for name, instagram_id in reservation_service.DEMO_CUSTOMERS:
         assert reservation_service.INSTAGRAM_ID_PATTERN.fullmatch(instagram_id)
 
-    reservation_service.seed_demo_reservations(db)
-    assert db.query(Reservation).count() == len(reservations)
+    reservation_service.seed_demo_reservations(db_session)
+    assert db_session.query(Reservation).count() == len(reservations)
 
 
-def test_seed_demo_reservations_replaces_all(client: TestClient, db: Session):
+def test_seed_demo_reservations_replaces_all(client: TestClient, db_session: Session):
     # 入れ直す時は、今ある予約をすべて消す
     reserve(client, "2026-10-12T01:00:00.000Z")
 
-    reservation_service.seed_demo_reservations(db)
+    reservation_service.seed_demo_reservations(db_session)
 
-    assert db.query(Reservation).filter(Reservation.customer_name == "山田").count() == 0
+    assert db_session.query(Reservation).filter(Reservation.customer_name == "山田").count() == 0
 
 
-def test_demo_reservations_expire(client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch):
+def test_demo_reservations_expire(client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch):
     # デモ中に作った予約は5分たったら消え、同じ時間にまた予約できる。ダミーの予約は消えない
     start = datetime(2026, 10, 12, 12, 0)
     monkeypatch.setattr(reservation_service, "now_utc", lambda: start)
-    reservation_service.seed_demo_reservations(db)
-    demo_count = db.query(Reservation).count()
+    reservation_service.seed_demo_reservations(db_session)
+    demo_count = db_session.query(Reservation).count()
     monkeypatch.setattr(reservation_service, "now_utc", lambda: start + timedelta(minutes=1))
     reserve(client, "2030-01-08T01:00:00.000Z")
 
@@ -449,19 +449,19 @@ def test_demo_reservations_expire(client: TestClient, db: Session, monkeypatch: 
 
 
 @pytest.mark.parametrize("phone_number", ["09012345678", "090-1234-5678", "090 1234 5678", "０９０－１２３４－５６７８"])
-def test_phone_number_normalized(client: TestClient, db: Session, phone_number: str):
+def test_phone_number_normalized(client: TestClient, db_session: Session, phone_number: str):
     # ハイフン・空白・全角数字は取り除いたり半角にしたりして、数字11桁で保存する
     response = reserve(client, "2026-10-12T01:00:00.000Z", phone_number=phone_number)
 
     assert response.status_code == 200
-    assert db.query(Reservation).one().phone_number == "09012345678"
+    assert db_session.query(Reservation).one().phone_number == "09012345678"
 
 
 @pytest.mark.parametrize("phone_number", ["0901234567", "090123456789", "090-1234-567", "090abcd5678", "---"])
-def test_phone_number_invalid(client: TestClient, db: Session, phone_number: str):
+def test_phone_number_invalid(client: TestClient, db_session: Session, phone_number: str):
     # 電話番号が数字11桁でないと登録できない
     response = reserve(client, "2026-10-12T01:00:00.000Z", phone_number=phone_number)
 
     assert response.status_code == 400
     assert response.json() == {"detail": "電話番号は数字11桁で入力してください。"}
-    assert db.query(Reservation).count() == 0
+    assert db_session.query(Reservation).count() == 0

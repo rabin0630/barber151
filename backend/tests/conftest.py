@@ -34,8 +34,8 @@ def reset_tables() -> Iterator[None]:
     """各テストの前に、テーブルを作り直してメニューを登録する"""
     Base.metadata.drop_all(bind=test_engine)
     Base.metadata.create_all(bind=test_engine)
-    with TestSessionLocal() as db:
-        menu_service.seed_menus(db)
+    with TestSessionLocal() as db_session:
+        menu_service.seed_menus(db_session)
     yield
 
 
@@ -68,7 +68,7 @@ def admin_client(client: TestClient) -> TestClient:
 
 
 @pytest.fixture
-def db() -> Iterator[Session]:
+def db_session() -> Iterator[Session]:
     """テスト用のデータベースの中身を確かめるためのセッション
 
     Yields:
